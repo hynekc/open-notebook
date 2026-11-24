@@ -30,49 +30,87 @@ https://notebook.example.lab │                              └─ LDAP ldap.e
 
 **Předpoklad:** nejdřív proveďte v [README.md](README.md) oddíl **Vyhledávání zdrojů na webu (SearXNG)**. Sestaví se v něm nová image Open Notebooku, kterou instance uživatelů používají, a do `.env` se doplní `SEARXNG_SECRET`.
 
-**Co je potřeba od vás:** přístup `root` na `ldap.example.lab` (kroky 1–3) a vaše uživatelské jméno v UCS (krok 9).
+**Co je potřeba od vás:** heslo uživatele `root` na `ldap.example.lab` (kroky 1–3, přes `su -`) a vaše uživatelské jméno v UCS (krok 9).
 
 ---
 
-## Krok 1 – DNS záznam `notebook.example.lab`
+## Krok 1 – DNS záznamy `spark-host` a `notebook.example.lab`
 
-**Stroj:** ldap.example.lab · **Složka:** `/root` · **Terminál:** SSH z Macu (`ssh root@ldap.example.lab`)
+### 1a – adresa a DNS spark-host
+
+**Stroj:** spark-host · **Složka:** `/home/user` · **Terminál:** SSH z Macu (`ssh user@spark-host`)
 
 ```bash
-cd /root
-ucr get ldap/base
-host spark-host.example.lab
+cd /home/user
+hostname -I
+ip -4 route get 192.0.2.10
+resolvectl status | grep -E 'DNS Servers|DNS Domain'
+getent hosts ldap.example.lab
 ```
 
 **Očekávaný výstup:**
 ```
-dc=example,dc=lab
-spark-host.example.lab has address 192.0.2.xxx
+192.0.2.xxx 172.17.0.1 ...
+192.0.2.10 dev <rozhraní> src 192.0.2.xxx uid 1000
+       DNS Servers: 192.0.2.10
+        DNS Domain: example.lab
+192.0.2.10  ldap.example.lab
 ```
 
-Pokud `ldap/base` vypíše jinou hodnotu, použijte ji místo `dc=example,dc=lab` ve všech dalších krocích. Pokud `host` hlásí `not found`, nejdřív v UMC (Doménové služby → DNS) založte záznam A pro spark-host.
+Adresa za `src` je adresa spark-host v síti laboratoře. Budete ji potřebovat v kroku 1b.
+
+- Pokud `DNS Servers` neobsahuje `192.0.2.10`, spark-host nepoužívá DNS z UCS. Napište mi a doplníme to.
+- Pokud `getent` nic nevypíše, spark-host nezná `ldap.example.lab` a přihlašování přes LDAP by nefungovalo.
+
+### 1b – záznamy v DNS UCS
+
+Příkazy `ucr`, `udm` a `univention-certificate` potřebují uživatele **root**. Uživatel `Administrator` je nemá v cestě a do `/root` nesmí. Proto se nejdřív přepnete na roota příkazem `su -` a zadáte heslo uživatele root na ldap-server.
+
+**Stroj:** ldap.example.lab · **Složka:** `/root` · **Terminál:** SSH z Macu (`ssh Administrator@ldap.example.lab`), po `su -` jako root
 
 ```bash
+su -
+```
+
+**Očekávaný výstup:** výzva `Heslo:`. Po zadání hesla roota se výzva změní na `root@ldap-server:~#`.
+
+Místo `192.0.2.xxx` napište adresu spark-host z kroku 1a.
+
+```bash
+cd /root
+ucr get ldap/base
+udm dns/host_record create \
+  --superordinate "zoneName=example.lab,cn=dns,$(ucr get ldap/base)" \
+  --set name=spark-host \
+  --set a=192.0.2.xxx
 udm dns/alias create \
   --superordinate "zoneName=example.lab,cn=dns,$(ucr get ldap/base)" \
   --set name=notebook \
   --set cname=spark-host.example.lab.
 sleep 5
+host spark-host.example.lab
 host notebook.example.lab
 ```
 
 **Očekávaný výstup:**
 ```
+dc=example,dc=lab
+Object created: relativeDomainName=spark-host,zoneName=example.lab,cn=dns,dc=example,dc=lab
 Object created: relativeDomainName=notebook,zoneName=example.lab,cn=dns,dc=example,dc=lab
+spark-host.example.lab has address 192.0.2.xxx
 notebook.example.lab is an alias for spark-host.example.lab.
 spark-host.example.lab has address 192.0.2.xxx
 ```
+
+- Pokud `ldap/base` vypíše jinou hodnotu než `dc=example,dc=lab`, použijte ji ve všech dalších krocích.
+- Hláška `Object exists` u `spark-host` znamená, že záznam už je (např. v jiné podobě). Pokračujte, jen ověřte, že `host spark-host.example.lab` vrací správnou adresu.
+- Okno s `root@ldap-server:~#` nechte otevřené, použijete ho v krocích 2 a 3.
 
 ---
 
 ## Krok 2 – certifikát pro `notebook.example.lab` z CA UCS
 
-**Stroj:** ldap.example.lab · **Složka:** `/root` · **Terminál:** SSH (z kroku 1)
+**Stroj:** ldap.example.lab · **Složka:** `/root` · **Terminál:** SSH jako root (`su -` z kroku 1b, výzva `root@ldap-server:~#`)
 
 ```bash
 cd /root
@@ -96,7 +134,7 @@ Počítače v doméně důvěřují kořenové CA UCS, takže prohlížeč nebud
 
 Dex se přes tento účet do LDAP jen dívá, jestli uživatel existuje, a pak ověří jeho heslo. Účet typu `users/ldap` se nemůže přihlásit k počítačům ani do UMC.
 
-**Stroj:** ldap.example.lab · **Složka:** `/root` · **Terminál:** SSH (z kroku 1)
+**Stroj:** ldap.example.lab · **Složka:** `/root` · **Terminál:** SSH jako root (`su -` z kroku 1b, výzva `root@ldap-server:~#`)
 
 ```bash
 cd /root
@@ -185,7 +223,7 @@ ls -l /home/user/open-notebook-data/caddy/certs
 openssl verify -CAfile /home/user/open-notebook-data/caddy/certs/ucs-root-ca.crt /home/user/open-notebook-data/caddy/certs/notebook.crt
 ```
 
-`scp` se dvakrát zeptá na heslo uživatele root na ldap-server.
+`scp` se dvakrát zeptá na heslo uživatele root na ldap-server. Pokud ldap-server nepovoluje přihlášení roota přes SSH (`Permission denied`), napište mi, zkopírujeme soubory přes uživatele Administrator.
 
 **Očekávaný výstup:**
 ```
