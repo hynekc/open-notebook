@@ -60,6 +60,7 @@ getent hosts ldap.example.lab
 Adresa za `src` je adresa spark-host v síti laboratoře. Budete ji potřebovat v kroku 1b.
 
 - Pokud `DNS Servers` neobsahuje `192.0.2.10`, spark-host nepoužívá DNS z UCS. Napište mi a doplníme to.
+- Jsou-li v `DNS Servers` i jiné servery (např. `192.0.2.1`, `8.8.8.8`), nevadí to: Dex se ptá jen DNS z UCS (`UCS_DNS` v `.env`).
 - Pokud `getent` nic nevypíše, spark-host nezná `ldap.example.lab` a přihlašování přes LDAP by nefungovalo.
 
 ### 1b – záznamy v DNS UCS
