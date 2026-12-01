@@ -1,7 +1,7 @@
-"""Služba přístup – hlídání práv mezi Caddy a API Open Notebooku.
+"""Služba přístup – hlídání práv mezi nginx a API Open Notebooku.
 
 Každý požadavek na /api/* projde:
-  1. ověřením, že přišel přes Caddy (PRISTUP_TOKEN) a kdo je přihlášený,
+  1. ověřením, že přišel přes nginx (PRISTUP_TOKEN) a kdo je přihlášený,
   2. vyhledáním pravidla pro adresu (pravidla.py; co není v tabulce, je zakázané),
   3. kontrolou práv k sešitu / zdroji / poznámce / chatu / epizodě,
   4. předáním do API Open Notebooku s heslem, které prohlížeč nezná,
@@ -506,7 +506,7 @@ async def _json_telo(request: Request) -> tuple[bytes, Any]:
 async def auth_stav(
     s: Sluzba, request: Request, u: Uzivatel, p: Prava, par: dict[str, str]
 ) -> Response:
-    # Přihlášení obstarává Caddy + Dex; heslo API zná jen služba přístup
+    # Přihlášení obstarává nginx + oauth2-proxy + Dex; heslo API zná jen služba přístup
     return JSONResponse(
         {
             "auth_enabled": False,

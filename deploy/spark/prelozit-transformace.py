@@ -237,7 +237,7 @@ def main() -> int:
     parser.add_argument(
         "--bez-hesla",
         action="store_true",
-        help="instance bez hesla (režim více uživatelů – přihlašuje Caddy/Dex)",
+        help="instance bez hesla (režim více uživatelů – přihlašuje nginx/Dex)",
     )
     args = parser.parse_args()
     if args.zaloha is None:

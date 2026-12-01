@@ -17,8 +17,8 @@ class Nastaveni:
     # API Open Notebooku uvnitř sítě docker compose a jeho heslo
     api_url: str = "http://open_notebook:5055"
     api_heslo: str = ""
-    # Sdílený tajný klíč: Caddy ho posílá v hlavičce X-Pristup-Token, takže
-    # službě nemůže podvrhnout identitu nikdo, kdo obejde Caddy
+    # Sdílený tajný klíč: nginx ho posílá v hlavičce X-Pristup-Token, takže
+    # službě nemůže podvrhnout identitu nikdo, kdo obejde nginx
     token: str = ""
     # E-maily správců (modely, nastavení, transformace, profily podcastů)
     spravci: frozenset[str] = field(default_factory=frozenset)

@@ -8,12 +8,12 @@ každého uživatele a sdílení sešitů hlídá služba přístup (složka pri
 Tento skript připraví přihlašování před ní:
 
 Čte:
-  .env              – ON_HOSTNAME, TLS_REZIM, OAUTH2_*, LDAP_*, PRISTUP_TOKEN, ...
+  .env              – ON_HOSTNAME, OAUTH2_*, LDAP_*, PRISTUP_TOKEN, ...
   uzivatele.conf    – místní účty (lidé bez doménového účtu); vzor
                       uzivatele.conf.example. Uživatelé z LDAP se nevypisují.
 
 Zapisuje do složky vice-uzivatelu/ (není v gitu, práva 600):
-  Caddyfile   – HTTPS, přihlášení přes oauth2-proxy, /api/* do služby přístup
+  nginx.conf  – HTTPS, přihlášení přes oauth2-proxy, /api/* do služby přístup
   dex.yaml    – místní účty a/nebo napojení na LDAP (UCS)
 
 Jen standardní knihovna Pythonu. Spuštění:
@@ -89,82 +89,128 @@ def nacti_mistni_ucty(soubor: Path) -> list[dict]:
     return ucty
 
 
-def caddyfile(env: dict[str, str]) -> str:
+def nginx_conf(env: dict[str, str]) -> str:
     host = env["ON_HOSTNAME"]
-    rezim = env.get("TLS_REZIM", "ucs").strip().lower()
-    if rezim == "ucs":
-        tls = "tls /certs/notebook.crt /certs/notebook.key"
-    elif rezim == "interni":
-        tls = "tls internal"
-    else:
-        raise ChybaKonfigurace("TLS_REZIM v .env musí být „ucs“ nebo „interni“")
     max_mb = env.get("ON_MAX_UPLOAD_MB", "100")
+    if not max_mb.isdigit():
+        raise ChybaKonfigurace("ON_MAX_UPLOAD_MB v .env musí být celé číslo")
     token = env["PRISTUP_TOKEN"]
+    if not re.fullmatch(r"[A-Za-z0-9]+", token):
+        raise ChybaKonfigurace(
+            "PRISTUP_TOKEN smí obsahovat jen písmena a číslice (openssl rand -hex 24)"
+        )
+    # Hlavičky s identitou smí nastavit jen oauth2-proxy a nginx, nikdy prohlížeč.
+    # Prázdná hodnota v proxy_set_header znamená, že se hlavička nepředá vůbec.
+    # proxy_set_header v location ruší zděděné, proto je každá location úplná.
+    identita = """\
+\t\tauth_request /oauth2/auth;
+\t\terror_page 401 = @prihlaseni;
+\t\tauth_request_set $on_email $upstream_http_x_auth_request_email;
+\t\tproxy_set_header Host $host;
+\t\tproxy_set_header X-Real-IP $remote_addr;
+\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+\t\tproxy_set_header X-Forwarded-Proto https;
+\t\tproxy_set_header X-Forwarded-Host $host;
+\t\tproxy_set_header Upgrade $http_upgrade;
+\t\tproxy_set_header Connection $on_connection;
+\t\tproxy_set_header X-Auth-Request-Email $on_email;
+\t\tproxy_set_header X-Auth-Request-User "";
+\t\tproxy_set_header X-Auth-Request-Groups "";
+\t\tproxy_set_header X-Auth-Request-Preferred-Username "";
+\t\tproxy_set_header X-Auth-Request-Access-Token "";
+\t\tproxy_set_header Authorization "";
+\t\tproxy_buffering off;
+\t\tproxy_request_buffering off;
+\t\tproxy_read_timeout 600s;
+\t\tproxy_send_timeout 600s;"""
     return f"""# VYGENEROVÁNO skriptem generovat-vice-uzivatelu.py – neupravujte ručně.
 # Obsahuje PRISTUP_TOKEN. Necommitovat.
-{{
-\tadmin off
+
+map $http_upgrade $on_connection {{
+\tdefault upgrade;
+\t"" close;
 }}
 
-http://{host} {{
-\tredir https://{host}{{uri}} permanent
+server {{
+\tlisten 80;
+\tlisten [::]:80;
+\tserver_name {host};
+\treturn 301 https://{host}$request_uri;
 }}
 
-{host} {{
-\t{tls}
+server {{
+\tlisten 443 ssl;
+\tlisten [::]:443 ssl;
+\thttp2 on;
+\tserver_name {host};
 
-\trequest_body {{
-\t\tmax_size {max_mb}MB
-\t}}
+\tssl_certificate /certs/notebook.crt;
+\tssl_certificate_key /certs/notebook.key;
+\tssl_protocols TLSv1.2 TLSv1.3;
+\tssl_session_cache shared:on_ssl:10m;
+\tadd_header Strict-Transport-Security "max-age=31536000" always;
+\tserver_tokens off;
+
+\tclient_max_body_size {max_mb}m;
+\tproxy_http_version 1.1;
+
+\t# Adresy kontejnerů se zjišťují za běhu přes DNS Dockeru, takže restart
+\t# kontejneru (nová IP adresa) nevyžaduje restart nginx.
+\tresolver 127.0.0.11 valid=10s ipv6=off;
+\tset $on_dex http://dex:5556;
+\tset $on_oauth2 http://oauth2-proxy:4180;
+\tset $on_pristup http://pristup:8090;
+\tset $on_ui http://open_notebook:8502;
 
 \t# Přihlašovací server (místní účty a LDAP UCS) – bez kontroly přihlášení
-\thandle /dex/* {{
-\t\treverse_proxy dex:5556
+\tlocation /dex/ {{
+\t\tproxy_set_header Host $host;
+\t\tproxy_set_header X-Forwarded-Proto https;
+\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+\t\tproxy_pass $on_dex;
 \t}}
 
 \t# Přihlášení, odhlášení a návrat z Dexu
-\thandle /oauth2/* {{
-\t\treverse_proxy oauth2-proxy:4180 {{
-\t\t\theader_up X-Real-IP {{remote_host}}
-\t\t\theader_up X-Forwarded-Uri {{uri}}
-\t\t}}
+\tlocation /oauth2/ {{
+\t\tproxy_set_header Host $host;
+\t\tproxy_set_header X-Real-IP $remote_addr;
+\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+\t\tproxy_set_header X-Forwarded-Proto https;
+\t\tproxy_set_header X-Forwarded-Host $host;
+\t\tproxy_set_header X-Forwarded-Uri $request_uri;
+\t\tproxy_pass $on_oauth2;
 \t}}
 
-\thandle {{
-\t\troute {{
-\t\t\t# Hlavičky s identitou smí nastavit jen oauth2-proxy a Caddy, nikdy prohlížeč
-\t\t\trequest_header -X-Auth-Request-Email
-\t\t\trequest_header -X-Auth-Request-User
-\t\t\trequest_header -X-Auth-Request-Groups
-\t\t\trequest_header -X-Auth-Request-Preferred-Username
-\t\t\trequest_header -X-Pristup-Token
+\t# Kontrola přihlášení (podřízený požadavek auth_request)
+\tlocation = /oauth2/auth {{
+\t\tinternal;
+\t\tproxy_pass_request_body off;
+\t\tproxy_set_header Content-Length "";
+\t\tproxy_set_header Host $host;
+\t\tproxy_set_header X-Real-IP $remote_addr;
+\t\tproxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+\t\tproxy_set_header X-Forwarded-Proto https;
+\t\tproxy_set_header X-Forwarded-Host $host;
+\t\tproxy_set_header X-Forwarded-Uri $request_uri;
+\t\tproxy_pass $on_oauth2;
+\t}}
 
-\t\t\tforward_auth oauth2-proxy:4180 {{
-\t\t\t\turi /oauth2/auth
-\t\t\t\theader_up X-Real-IP {{remote_host}}
-\t\t\t\tcopy_headers X-Auth-Request-Email
-\t\t\t\t@neprihlasen status 401
-\t\t\t\thandle_response @neprihlasen {{
-\t\t\t\t\tredir * /oauth2/sign_in?rd={{scheme}}://{{host}}{{uri}}
-\t\t\t\t}}
-\t\t\t}}
+\tlocation @prihlaseni {{
+\t\treturn 302 https://{host}/oauth2/sign_in?rd=https://{host}$request_uri;
+\t}}
 
-\t\t\t# API Open Notebooku jen přes službu přístup (práva k sešitům)
-\t\t\t@api path /api/*
-\t\t\treverse_proxy @api pristup:8090 {{
-\t\t\t\theader_up X-Pristup-Token "{token}"
-\t\t\t\tflush_interval -1
-\t\t\t\ttransport http {{
-\t\t\t\t\tread_timeout 600s
-\t\t\t\t\twrite_timeout 600s
-\t\t\t\t}}
-\t\t\t}}
+\t# API Open Notebooku jen přes službu přístup (práva k sešitům)
+\tlocation /api/ {{
+{identita}
+\t\tproxy_set_header X-Pristup-Token "{token}";
+\t\tproxy_pass $on_pristup;
+\t}}
 
-\t\t\t# Rozhraní Open Notebooku
-\t\t\treverse_proxy open_notebook:8502 {{
-\t\t\t\tflush_interval -1
-\t\t\t}}
-\t\t}}
+\t# Rozhraní Open Notebooku
+\tlocation / {{
+{identita}
+\t\tproxy_set_header X-Pristup-Token "";
+\t\tproxy_pass $on_ui;
 \t}}
 }}
 """
@@ -299,7 +345,7 @@ def main() -> int:
         print(f"Výchozí vlastník dosavadních sešitů: {env['PRISTUP_VYCHOZI_VLASTNIK']}")
         print(f"Správci: {env.get('PRISTUP_SPRAVCI') or '(žádní)'}")
         vystup = Path(args.vystup)
-        zapis(vystup / "Caddyfile", caddyfile(env), args.nanecisto)
+        zapis(vystup / "nginx.conf", nginx_conf(env), args.nanecisto)
         zapis(vystup / "dex.yaml", dex_yaml(ucty, env), args.nanecisto)
         if not args.nanecisto:
             slozka = Path(env["ON_DATA_DIR"]) / "pristup"

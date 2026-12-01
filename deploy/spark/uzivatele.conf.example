@@ -5,6 +5,6 @@
 #
 # Každý řádek:  e-mail  heslo=<bcrypt otisk>
 #   e-mail – zadává se při přihlášení; podle něj se uživateli sdílí sešity
-#   otisk  – vytvoří příkaz:  sudo docker run --rm -it caddy:2-alpine caddy hash-password
+#   otisk  – vytvoří příkaz:  sudo docker run --rm -it httpd:2.4-alpine htpasswd -nBC 12 x | cut -d: -f2 | tr -d '\r\n' && echo
 #
-# host1@notebook.local   heslo=$2a$14$NAHRADTE.OTISKEM.Z.PRIKAZU.caddy.hash-password.xxxxxxxxxxxx
+# host1@notebook.local   heslo=$2y$12$NAHRADTE.OTISKEM.Z.PRIKAZU.htpasswd.xxxxxxxxxxxxxxxxxxxxxxxx

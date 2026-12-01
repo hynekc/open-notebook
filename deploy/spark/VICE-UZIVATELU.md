@@ -36,7 +36,7 @@ Autor nasazení: **Hynek Cihlář** (Bc. Hynek Cihlář)
 ## Jak to funguje
 
 ```
-prohlížeč ──HTTPS──> caddy (443) ──> oauth2-proxy ──> dex ──┬─ místní účty (uzivatele.conf)
+prohlížeč ──HTTPS──> nginx (443) ──> oauth2-proxy ──> dex ──┬─ místní účty (uzivatele.conf)
 https://notebook.example.lab │                              └─ LDAP ldap.example.lab (doménové účty UCS)
                             │
                             ├── /api/*  ──> pristup (práva) ──heslo API──> open_notebook :5055 ──> surrealdb
@@ -45,7 +45,7 @@ https://notebook.example.lab │                              └─ LDAP ldap.e
 
 | Kontejner | Co dělá |
 |---|---|
-| `on-caddy` | HTTPS (certifikát z CA UCS), kontrola přihlášení, `/api/*` posílá do služby přístup |
+| `on-nginx` | HTTPS (certifikát z CA UCS), kontrola přihlášení, `/api/*` posílá do služby přístup |
 | `on-oauth2-proxy` | Hlídá přihlášení (cookie `_on_sso`) a předá e-mail přihlášeného uživatele |
 | `on-dex` | Přihlašovací stránka: doménové účty z UCS (LDAP) a místní účty |
 | `on-pristup` | Služba přístup: vlastní prostory, sdílení, role. Vlastníky a sdílení ukládá do `ON_DATA_DIR/pristup/pristup.sqlite3` |
@@ -228,7 +228,7 @@ Status: inactive
 1000
 ```
 
-- Pokud místo `PORTY_VOLNE` vidíte proces (např. `nginx`), port obsadila jiná služba. Napište mi, co tam běží.
+- Pokud místo `PORTY_VOLNE` vidíte proces (např. `apache2` nebo `nginx` nainstalovaný přímo na serveru), port obsadila jiná služba. Napište mi, co tam běží.
 - Pokud `ufw` hlásí `Status: active`, povolte porty: `sudo ufw allow 80/tcp && sudo ufw allow 443/tcp`.
 - Pokud `id -u` nebo `id -g` nevypíše `1000`, zapamatujte si čísla pro krok 8.
 
@@ -238,18 +238,18 @@ Status: inactive
 
 Certifikát a klíč jsou tajné, proto se do gitu nedávají. Na spark-host se jednorázově zkopírují ze serveru UCS.
 
-**Stroj:** spark-host · **Složka:** `/home/user/open-notebook-data/caddy/certs` · **Terminál:** SSH
+**Stroj:** spark-host · **Složka:** `/home/user/open-notebook-data/certs` · **Terminál:** SSH
 
 ```bash
-mkdir -p /home/user/open-notebook-data/caddy/certs /home/user/open-notebook-data/caddy/data /home/user/open-notebook-data/caddy/config
-cd /home/user/open-notebook-data/caddy/certs
-scp root@ldap.example.lab:/etc/univention/ssl/notebook.example.lab/cert.pem /home/user/open-notebook-data/caddy/certs/notebook.crt
-scp root@ldap.example.lab:/etc/univention/ssl/notebook.example.lab/private.key /home/user/open-notebook-data/caddy/certs/notebook.key
-curl -fsS http://ldap.example.lab/ucs-root-ca.crt -o /home/user/open-notebook-data/caddy/certs/ucs-root-ca.crt
-chmod 600 /home/user/open-notebook-data/caddy/certs/notebook.key
-chmod 644 /home/user/open-notebook-data/caddy/certs/notebook.crt /home/user/open-notebook-data/caddy/certs/ucs-root-ca.crt
-ls -l /home/user/open-notebook-data/caddy/certs
-openssl verify -CAfile /home/user/open-notebook-data/caddy/certs/ucs-root-ca.crt /home/user/open-notebook-data/caddy/certs/notebook.crt
+mkdir -p /home/user/open-notebook-data/certs
+cd /home/user/open-notebook-data/certs
+scp root@ldap.example.lab:/etc/univention/ssl/notebook.example.lab/cert.pem /home/user/open-notebook-data/certs/notebook.crt
+scp root@ldap.example.lab:/etc/univention/ssl/notebook.example.lab/private.key /home/user/open-notebook-data/certs/notebook.key
+curl -fsS http://ldap.example.lab/ucs-root-ca.crt -o /home/user/open-notebook-data/certs/ucs-root-ca.crt
+chmod 600 /home/user/open-notebook-data/certs/notebook.key
+chmod 644 /home/user/open-notebook-data/certs/notebook.crt /home/user/open-notebook-data/certs/ucs-root-ca.crt
+ls -l /home/user/open-notebook-data/certs
+openssl verify -CAfile /home/user/open-notebook-data/certs/ucs-root-ca.crt /home/user/open-notebook-data/certs/notebook.crt
 ```
 
 `scp` se dvakrát zeptá na heslo uživatele root na ldap-server. Pokud ldap-server nepovoluje přihlášení roota přes SSH (`Permission denied`), napište mi, zkopírujeme soubory přes uživatele Administrator.
@@ -259,7 +259,7 @@ openssl verify -CAfile /home/user/open-notebook-data/caddy/certs/ucs-root-ca.crt
 -rw-r--r-- 1 user user ... notebook.crt
 -rw------- 1 user user ... notebook.key
 -rw-r--r-- 1 user user ... ucs-root-ca.crt
-/home/user/open-notebook-data/caddy/certs/notebook.crt: OK
+/home/user/open-notebook-data/certs/notebook.crt: OK
 ```
 
 ---
@@ -273,7 +273,7 @@ Ověří, že spark-host se dostane na LDAPS serveru UCS, že CA sedí a že hes
 ```bash
 cd /home/user
 sudo docker run --rm -it \
-  -v /home/user/open-notebook-data/caddy/certs/ucs-root-ca.crt:/ca.crt:ro \
+  -v /home/user/open-notebook-data/certs/ucs-root-ca.crt:/ca.crt:ro \
   -e LDAPTLS_CACERT=/ca.crt \
   alpine:3 sh -c "apk add -q openldap-clients && ldapsearch -LLL -H ldaps://ldap.example.lab:636 -D 'uid=svc-notebook,cn=users,dc=example,dc=lab' -W -b 'cn=users,dc=example,dc=lab' '(uid=VASE_JMENO)' uid displayName"
 ```
@@ -309,7 +309,7 @@ cd /home/user/open-notebook/deploy/spark && cp .env /home/user/open-notebook-dat
 Doplnění chybějících řádků (už existující řádky zůstanou beze změny):
 
 ```bash
-cd /home/user/open-notebook/deploy/spark && for K in ON_HOSTNAME TLS_REZIM OAUTH2_CLIENT_SECRET OAUTH2_COOKIE_SECRET SSO_PRIHLASENI_PLATI LDAP_ZAPNUTO LDAP_NAZEV LDAP_HOST UCS_DNS LDAP_BIND_DN LDAP_BIND_PW LDAP_USERS_DN LDAP_FILTR LDAP_EMAIL_PRIPONA PRISTUP_TOKEN PRISTUP_VYCHOZI_VLASTNIK PRISTUP_SPRAVCI ON_MAX_UPLOAD_MB; do grep -q "^$K=" .env || grep -m1 "^$K=" .env.example >> .env; done && grep -q '^# COMPOSE_FILE=\|^COMPOSE_FILE=' .env || echo '# COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml' >> .env && sed -i 's#^\(\# \)\{0,1\}COMPOSE_FILE=.*#\# COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml#' .env && echo DOPLNENO
+cd /home/user/open-notebook/deploy/spark && for K in ON_HOSTNAME OAUTH2_CLIENT_SECRET OAUTH2_COOKIE_SECRET SSO_PRIHLASENI_PLATI LDAP_ZAPNUTO LDAP_NAZEV LDAP_HOST UCS_DNS LDAP_BIND_DN LDAP_BIND_PW LDAP_USERS_DN LDAP_FILTR LDAP_EMAIL_PRIPONA PRISTUP_TOKEN PRISTUP_VYCHOZI_VLASTNIK PRISTUP_SPRAVCI ON_MAX_UPLOAD_MB; do grep -q "^$K=" .env || grep -m1 "^$K=" .env.example >> .env; done && grep -q '^# COMPOSE_FILE=\|^COMPOSE_FILE=' .env || echo '# COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml' >> .env && sed -i 's#^\(\# \)\{0,1\}COMPOSE_FILE=.*#\# COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml#' .env && echo DOPLNENO
 ```
 
 **Očekávaný výstup:** `DOPLNENO`
@@ -349,14 +349,13 @@ cd /home/user/open-notebook/deploy/spark && sed -i "s/^PRISTUP_VYCHOZI_VLASTNIK=
 Kontrola:
 
 ```bash
-cd /home/user/open-notebook/deploy/spark && awk -F= '/^(ON_HOSTNAME|TLS_REZIM|LDAP_ZAPNUTO|LDAP_HOST|UCS_DNS|LDAP_USERS_DN|LDAP_EMAIL_PRIPONA|PRISTUP_VYCHOZI_VLASTNIK|PRISTUP_SPRAVCI|OPEN_NOTEBOOK_PASSWORD)=/{if ($1=="OPEN_NOTEBOOK_PASSWORD") print $1, length($2); else print} /^(OAUTH2_CLIENT_SECRET|OAUTH2_COOKIE_SECRET|LDAP_BIND_PW|PRISTUP_TOKEN)=/{print $1, length($2)}' .env
+cd /home/user/open-notebook/deploy/spark && awk -F= '/^(ON_HOSTNAME|LDAP_ZAPNUTO|LDAP_HOST|UCS_DNS|LDAP_USERS_DN|LDAP_EMAIL_PRIPONA|PRISTUP_VYCHOZI_VLASTNIK|PRISTUP_SPRAVCI|OPEN_NOTEBOOK_PASSWORD)=/{if ($1=="OPEN_NOTEBOOK_PASSWORD") print $1, length($2); else print} /^(OAUTH2_CLIENT_SECRET|OAUTH2_COOKIE_SECRET|LDAP_BIND_PW|PRISTUP_TOKEN)=/{print $1, length($2)}' .env
 ```
 
 **Očekávaný výstup** (pořadí může být jiné):
 ```
 OPEN_NOTEBOOK_PASSWORD <číslo větší než 0>
 ON_HOSTNAME=notebook.example.lab
-TLS_REZIM=ucs
 OAUTH2_CLIENT_SECRET 32
 OAUTH2_COOKIE_SECRET 32
 LDAP_ZAPNUTO=true
@@ -389,16 +388,16 @@ Uživatelé z UCS se nikam nezapisují, stačí, když se přihlásí. Pokud mí
 Otisk hesla. Heslo se zadá dvakrát a nikam se neuloží:
 
 ```bash
-sudo docker run --rm -it caddy:2-alpine caddy hash-password
+sudo docker run --rm -it httpd:2.4-alpine htpasswd -nBC 12 x | cut -d: -f2 | tr -d '\r\n' && echo
 ```
 
-**Očekávaný výstup:** výzvy `Enter password:` a `Confirm password:`, pak řádek začínající `$2a$14$`.
+**Očekávaný výstup:** výzvy `New password:` a `Re-type new password:`, pak řádek začínající `$2y$12$`.
 
 ```bash
 cd /home/user/open-notebook/deploy/spark && test -f uzivatele.conf || cp uzivatele.conf.example uzivatele.conf && chmod 600 uzivatele.conf && nano uzivatele.conf
 ```
 
-Na konec souboru přidejte řádek `e-mail heslo=<otisk>`, např. `host1@notebook.local heslo=$2a$14$…`. Uložení a zavření: `Ctrl+O`, `Enter`, `Ctrl+X`.
+Na konec souboru přidejte řádek `e-mail heslo=<otisk>`, např. `host1@notebook.local heslo=$2y$12$…`. Uložení a zavření: `Ctrl+O`, `Enter`, `Ctrl+X`.
 
 ---
 
@@ -415,7 +414,7 @@ cd /home/user/open-notebook/deploy/spark && python3 generovat-vice-uzivatelu.py
 Přihlášení: LDAP zapnuté, místních účtů 0
 Výchozí vlastník dosavadních sešitů: jnovak@example.lab
 Správci: jnovak@example.lab
-  zapsáno: /home/user/open-notebook/deploy/spark/vice-uzivatelu/Caddyfile
+  zapsáno: /home/user/open-notebook/deploy/spark/vice-uzivatelu/nginx.conf
   zapsáno: /home/user/open-notebook/deploy/spark/vice-uzivatelu/dex.yaml
   vytvořena složka: /home/user/open-notebook-data/pristup
 HOTOVO
@@ -432,7 +431,7 @@ cd /home/user/open-notebook/deploy/spark && sed -i 's/^# COMPOSE_FILE=/COMPOSE_F
 **Očekávaný výstup:**
 ```
 COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml
-caddy dex oauth2-proxy open_notebook pristup searxng surrealdb vllm-embed vllm-qwen vllm-whisper
+dex nginx oauth2-proxy open_notebook pristup searxng surrealdb vllm-embed vllm-qwen vllm-whisper
 ```
 
 ```bash
@@ -440,16 +439,16 @@ sudo -v
 ```
 
 ```bash
-cd /home/user/open-notebook/deploy/spark && sudo -n docker compose pull caddy oauth2-proxy dex && sudo -n docker compose build pristup 2>&1 | tail -3
+cd /home/user/open-notebook/deploy/spark && sudo -n docker compose pull nginx oauth2-proxy dex && sudo -n docker compose build pristup 2>&1 | tail -3
 ```
 
-**Očekávaný výstup:** `✔ caddy Pulled`, `✔ oauth2-proxy Pulled`, `✔ dex Pulled` a na konci `pristup  Built` (nebo `naming to docker.io/library/open-notebook-pristup:local`).
+**Očekávaný výstup:** `✔ nginx Pulled`, `✔ oauth2-proxy Pulled`, `✔ dex Pulled` a na konci `pristup  Built` (nebo `naming to docker.io/library/open-notebook-pristup:local`).
 
 ```bash
-cd /home/user/open-notebook/deploy/spark && sudo -n docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1 | tail -1
+cd /home/user/open-notebook/deploy/spark && sudo -n docker compose run --rm --no-deps nginx nginx -t 2>&1 | tail -1
 ```
 
-**Očekávaný výstup:** `Valid configuration`
+**Očekávaný výstup:** `nginx: configuration file /etc/nginx/nginx.conf test is successful`
 
 ---
 
@@ -520,7 +519,7 @@ curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://spark-host.example.lab:8502
 000
 ```
 
-Druhý příkaz ověřuje, že podvržené hlavičky nikam nepustí. Třetí ověřuje, že aplikace není dostupná mimo Caddy. `curl` při chybě certifikátu znamená, že Mac nedůvěřuje CA UCS: kořenový certifikát `http://ldap.example.lab/ucs-root-ca.crt` přidejte do Klíčenky jako důvěryhodný.
+Druhý příkaz ověřuje, že podvržené hlavičky nikam nepustí. Třetí ověřuje, že aplikace není dostupná mimo nginx. `curl` při chybě certifikátu znamená, že Mac nedůvěřuje CA UCS: kořenový certifikát `http://ldap.example.lab/ucs-root-ca.crt` přidejte do Klíčenky jako důvěryhodný.
 
 **Stroj:** Mac · **Prohlížeč**
 
@@ -574,7 +573,7 @@ Zálohujte celou složku `/home/user/open-notebook-data`:
 | `surreal_data` | databáze |
 | `notebook_data` | nahrané soubory |
 | **`pristup/pristup.sqlite3`** | vlastníci a sdílení sešitů |
-| `caddy/certs` | certifikáty |
+| `certs` | certifikáty |
 
 Navíc zálohujte `/home/user/open-notebook/deploy/spark/.env` a `uzivatele.conf`. **Bez `pristup.sqlite3` by se všechny sešity po obnově přiřadily výchozímu vlastníkovi.**
 
@@ -583,7 +582,7 @@ Navíc zálohujte `/home/user/open-notebook/deploy/spark/.env` a `uzivatele.conf
 **Stroj:** spark-host · **Složka:** `/home/user/open-notebook/deploy/spark` · **Terminál:** SSH
 
 ```bash
-cd /home/user/open-notebook/deploy/spark && sudo docker compose down caddy oauth2-proxy dex pristup && sed -i 's/^COMPOSE_FILE=/# COMPOSE_FILE=/' .env && sudo docker compose up -d open_notebook
+cd /home/user/open-notebook/deploy/spark && sudo docker compose down nginx oauth2-proxy dex pristup && sed -i 's/^COMPOSE_FILE=/# COMPOSE_FILE=/' .env && sudo docker compose up -d open_notebook
 ```
 
 **Očekávaný výstup:** kontejnery zastavené a `Container on-app Started`. Open Notebook je pak opět na portu 8502 se sdíleným heslem (`OPEN_NOTEBOOK_PASSWORD`) a všichni vidí všechno. Údaje o vlastnících a sdílení zůstanou v `pristup.sqlite3` pro případný návrat.
