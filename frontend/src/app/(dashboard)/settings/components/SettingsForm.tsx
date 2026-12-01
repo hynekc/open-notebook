@@ -17,6 +17,7 @@ import { useSettings, useUpdateSettings } from '@/lib/hooks/use-settings'
 import { useCapabilities } from '@/lib/hooks/use-capabilities'
 import { useDismissibleWarning } from '@/lib/hooks/use-dismissible-warning'
 import { useAuthStore } from '@/lib/stores/auth-store'
+import { useAccessMe } from '@/lib/hooks/use-sharing'
 import { useEffect, useState } from 'react'
 import { ChevronDownIcon } from 'lucide-react'
 import { useTranslation } from '@/lib/hooks/use-translation'
@@ -39,9 +40,14 @@ type SettingsFormData = z.infer<typeof settingsSchema>
 export function SettingsForm() {
   const { t } = useTranslation()
   const authRequired = useAuthStore(state => state.authRequired)
+  // Behind the access service the API does have a password that only the
+  // service knows, and users sign in through the sign-in proxy. Warn only
+  // once it is clear that no access service answers.
+  const accessMe = useAccessMe()
+  const noPassword = authRequired === false && accessMe.isError
   const authWarning = useDismissibleWarning(
     'open-notebook-no-password-warning',
-    authRequired === false
+    noPassword
   )
   const { data: settings, isLoading, error } = useSettings()
   const { data: capabilities, isError: capabilitiesError } = useCapabilities()
@@ -137,7 +143,7 @@ export function SettingsForm() {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-      {authRequired === false && !authWarning.dismissed && (
+      {noPassword && !authWarning.dismissed && (
         <Alert className="border-warn/30 bg-warn-tint">
           <AlertTitle className="flex items-center justify-between gap-3 text-warn">
             {t('securityWarnings.noPasswordTitle')}

@@ -28,6 +28,11 @@ vi.mock('@/lib/hooks/use-dismissible-warning', () => ({
 }))
 
 const authState = vi.hoisted(() => ({ authRequired: false as boolean | null }))
+const accessState = vi.hoisted(() => ({ isError: true }))
+
+vi.mock('@/lib/hooks/use-sharing', () => ({
+  useAccessMe: () => ({ isError: accessState.isError }),
+}))
 
 vi.mock('@/lib/stores/auth-store', () => ({
   useAuthStore: (selector: (state: { authRequired: boolean | null }) => unknown) =>
@@ -60,6 +65,7 @@ function mockCapabilities(caps: unknown, { isError = false } = {}) {
 describe('SettingsForm engine gating', () => {
   beforeEach(() => {
     authState.authRequired = false
+    accessState.isError = true
     vi.clearAllMocks()
   })
 
@@ -127,6 +133,18 @@ describe('SettingsForm engine gating', () => {
 
     expect(screen.getByText('securityWarnings.noPasswordTitle')).toBeInTheDocument()
     expect(screen.getByText('securityWarnings.noPasswordDescription')).toBeInTheDocument()
+  })
+
+  it('shows no password warning behind the access service', () => {
+    accessState.isError = false
+    mockCapabilities({
+      docling_available: true,
+      crawl4ai_available: true,
+      crawl4ai_remote_configured: false,
+    })
+    render(<SettingsForm />)
+
+    expect(screen.queryByText('securityWarnings.noPasswordTitle')).not.toBeInTheDocument()
   })
 
   it('shows no password warning when authentication is on or still unknown', () => {
