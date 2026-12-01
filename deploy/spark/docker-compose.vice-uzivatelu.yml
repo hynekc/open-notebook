@@ -1,26 +1,56 @@
 # Open Notebook pro více uživatelů na jednom DGX Sparku
 # Autor: Hynek Cihlář (Bc. Hynek Cihlář)
 #
-# Doplněk k docker-compose.yml. Každý uživatel má vlastní instanci Open
-# Notebooku (vlastní databázi v SurrealDB, vlastní složku s daty, vlastní
-# šifrovací klíč). Modely vLLM (Qwen, bge-m3, Whisper) jsou sdílené.
+# Doplněk k docker-compose.yml. Všichni uživatelé pracují v jedné instanci
+# Open Notebooku; každý má vlastní prostor (sešity, zdroje, poznámky, chaty,
+# podcasty) a vybrané sešity může sdílet. Práva hlídá služba přístup.
 #
 #   prohlížeč ──HTTPS──> caddy ──> oauth2-proxy ──> dex (místní účty + LDAP UCS)
 #                          │
-#                          └── podle přihlášeného e-mailu ──> on-u-<zkratka>:8502
+#                          ├── /api/*  ──> pristup ──(heslo API)──> open_notebook:5055
+#                          └── ostatní ──> open_notebook:8502 (rozhraní)
 #
-# Instance uživatelů a konfiguraci Caddy a Dexu vytváří skript
-# generovat-vice-uzivatelu.py do složky vice-uzivatelu/ (není v gitu).
+# API Open Notebooku má nastavené heslo (OPEN_NOTEBOOK_PASSWORD), které zná
+# jen služba přístup – mimo ni se k datům nikdo nedostane. Porty aplikace se
+# ven nepublikují.
+#
 # Zapíná se v .env řádkem:
-#   COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml:vice-uzivatelu/docker-compose.uzivatele.yml
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml
+# Konfiguraci Caddy a Dexu vytvoří generovat-vice-uzivatelu.py.
 # Postup: VICE-UZIVATELU.md
 
 services:
-  # Původní jednouživatelská instance (on-app, porty 8502/5055) se v režimu
-  # více uživatelů nespouští – její data přebírá instance uživatele
-  # označeného v uzivatele.conf jako „puvodni=ano“.
   open_notebook:
-    profiles: ["jedna-instance"]
+    # Jen ve vnitřní síti: rozhraní i API jsou dostupné jen přes Caddy
+    ports: !reset []
+    environment:
+      - API_URL=https://${ON_HOSTNAME:?Nastavte ON_HOSTNAME v .env}
+      - CORS_ORIGINS=https://${ON_HOSTNAME}
+      - OPEN_NOTEBOOK_PASSWORD=${OPEN_NOTEBOOK_PASSWORD:?Nastavte OPEN_NOTEBOOK_PASSWORD v .env}
+
+  pristup:
+    build:
+      context: ./pristup
+    image: open-notebook-pristup:local
+    container_name: on-pristup
+    user: "${ON_UID:-1000}:${ON_GID:-1000}"
+    environment:
+      - PRISTUP_API_URL=http://open_notebook:5055
+      - OPEN_NOTEBOOK_PASSWORD=${OPEN_NOTEBOOK_PASSWORD}
+      - PRISTUP_TOKEN=${PRISTUP_TOKEN:?Nastavte PRISTUP_TOKEN v .env}
+      - PRISTUP_VYCHOZI_VLASTNIK=${PRISTUP_VYCHOZI_VLASTNIK:?Nastavte PRISTUP_VYCHOZI_VLASTNIK v .env}
+      - PRISTUP_SPRAVCI=${PRISTUP_SPRAVCI:-}
+      - PRISTUP_DB=/data/pristup.sqlite3
+      - PRISTUP_SURREAL_URL=http://surrealdb:8000
+      - SURREAL_USER=${SURREAL_USER:-root}
+      - SURREAL_PASSWORD=${SURREAL_PASSWORD:-root}
+      - SURREAL_NAMESPACE=${SURREAL_NAMESPACE:-open_notebook}
+      - SURREAL_DATABASE=${SURREAL_DATABASE:-open_notebook}
+    volumes:
+      - ${ON_DATA_DIR:?Nastavte ON_DATA_DIR v .env}/pristup:/data
+    depends_on:
+      - open_notebook
+    restart: unless-stopped
 
   caddy:
     image: ${CADDY_IMAGE:-caddy:2-alpine}
@@ -30,12 +60,13 @@ services:
       - "443:443"
     volumes:
       - ./vice-uzivatelu/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ${ON_DATA_DIR:?Nastavte ON_DATA_DIR v .env}/caddy/certs:/certs:ro
-      - ${ON_DATA_DIR:?Nastavte ON_DATA_DIR v .env}/caddy/data:/data
-      - ${ON_DATA_DIR:?Nastavte ON_DATA_DIR v .env}/caddy/config:/config
+      - ${ON_DATA_DIR}/caddy/certs:/certs:ro
+      - ${ON_DATA_DIR}/caddy/data:/data
+      - ${ON_DATA_DIR}/caddy/config:/config
     depends_on:
       - oauth2-proxy
       - dex
+      - pristup
     restart: unless-stopped
 
   oauth2-proxy:
@@ -51,10 +82,10 @@ services:
       - OAUTH2_PROXY_COOKIE_NAME=_on_sso
       - OAUTH2_PROXY_COOKIE_SECURE=true
       - OAUTH2_PROXY_COOKIE_EXPIRE=${SSO_PRIHLASENI_PLATI:-12h}
-      - OAUTH2_PROXY_REDIRECT_URL=https://${ON_HOSTNAME:?Nastavte ON_HOSTNAME v .env}/oauth2/callback
+      - OAUTH2_PROXY_REDIRECT_URL=https://${ON_HOSTNAME}/oauth2/callback
       - OAUTH2_PROXY_WHITELIST_DOMAINS=${ON_HOSTNAME}
       # Vydavatel (Dex) je pro prohlížeč na https://ON_HOSTNAME/dex. Kontejner
-      # mluví s Dexem napřímo po interní síti, takže nemusí důvěřovat
+      # mluví s Dexem napřímo po vnitřní síti, takže nemusí důvěřovat
       # certifikátu Caddy – proto se discovery vynechává a adresy jsou zadané.
       - OAUTH2_PROXY_OIDC_ISSUER_URL=https://${ON_HOSTNAME}/dex
       - OAUTH2_PROXY_SKIP_OIDC_DISCOVERY=true
@@ -63,7 +94,7 @@ services:
       - OAUTH2_PROXY_OIDC_JWKS_URL=http://dex:5556/dex/keys
       - OAUTH2_PROXY_SCOPE=openid email profile
       - OAUTH2_PROXY_CODE_CHALLENGE_METHOD=S256
-      # Kdo smí dál, rozhoduje Caddy podle seznamu uživatelů (uzivatele.conf).
+      # Účet má každý, kdo se přihlásí přes Dex (LDAP filtr nebo místní účet)
       - OAUTH2_PROXY_EMAIL_DOMAINS=*
       - OAUTH2_PROXY_REVERSE_PROXY=true
       - OAUTH2_PROXY_SET_XAUTHREQUEST=true
@@ -76,7 +107,7 @@ services:
   dex:
     image: ${DEX_IMAGE:-ghcr.io/dexidp/dex:v2.45.1}
     container_name: on-dex
-    # dex.yaml má práva 600 a patří uživateli user – Dex ho čte pod jeho UID
+    # dex.yaml má práva 600 a patří uživateli na serveru – Dex ho čte pod jeho UID
     user: "${ON_UID:-1000}:${ON_GID:-1000}"
     command: ["dex", "serve", "/etc/dex/config.yaml"]
     # Server může mít v DNS i servery, které doménu UCS neznají (např. 8.8.8.8).
@@ -85,5 +116,5 @@ services:
       - ${UCS_DNS:?Nastavte UCS_DNS v .env}
     volumes:
       - ./vice-uzivatelu/dex.yaml:/etc/dex/config.yaml:ro
-      - ${ON_DATA_DIR:?Nastavte ON_DATA_DIR v .env}/caddy/certs/ucs-root-ca.crt:/etc/dex/ucs-root-ca.crt:ro
+      - ${ON_DATA_DIR}/caddy/certs/ucs-root-ca.crt:/etc/dex/ucs-root-ca.crt:ro
     restart: unless-stopped

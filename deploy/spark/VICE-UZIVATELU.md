@@ -11,39 +11,54 @@ Autor nasazení: **Hynek Cihlář** (Bc. Hynek Cihlář)
 > | `ldap.example.lab`, `192.0.2.10` | server UCS (DNS, CA, LDAP) |
 > | `example.lab`, `dc=example,dc=lab` | doména a LDAP báze |
 > | `notebook.example.lab` | adresa Open Notebooku pro uživatele |
+> | `jnovak` | vaše uživatelské jméno v UCS |
 > | `Mac` | počítač, ze kterého se k serverům připojujete |
 >
 > Když přejmenujete složku nasazení nebo začnete z jiné, nastavte v `.env` `COMPOSE_PROJECT_NAME` na dosavadní název projektu (`sudo docker compose ls`). Jinak compose nepozná už běžící kontejnery.
 
-Open Notebook sám umí jen jednoho uživatele se sdíleným heslem. Proto má **každý uživatel vlastní instanci**: vlastní databázi, vlastní složku s nahranými soubory a vlastní šifrovací klíč. Nikdo nevidí sešity, zdroje ani poznámky ostatních. Jazykový model, embedding a Whisper jsou společné, takže na Sparku běží jen jednou.
+## Co uživatelé dostanou
+
+- **Vlastní prostor:** každý má své sešity, zdroje, poznámky, chaty a podcasty. Nikdo jiný do nich nevidí, ani správce aplikace.
+- **Sdílení konkrétního sešitu:** vlastník v hlavičce sešitu klikne na **Sdílet** a zvolí:
+  - **Nikomu**: výchozí stav,
+  - **Vybraným**: lidé s účtem v Open Notebooku, každý s rolí **Editor** nebo **Čtenář**,
+  - **Všem na platformě**: všichni s účtem, se zvolenou rolí. Vybraným lidem lze dát vyšší roli.
+- **Příjemce** vidí sdílený sešit mezi svými sešity se štítkem **„Sdíleno · Editor / Čtenář“** a jménem vlastníka. Přepínač **Vše / Moje sešity / Sdílené se mnou** je nad seznamem sešitů.
+- **Role:**
+  - **Čtenář:** čte a chatuje.
+  - **Editor:** navíc přidává zdroje, poznámky a mění název.
+  - **Vlastník:** jediný sdílí a maže a vlastnictví se nepřevádí.
+- **Soukromí uvnitř sdíleného sešitu:** chat je pro každého soukromý. Zdroj ze sdíleného sešitu si nikdo nepřidá do svého, takže po zrušení sdílení nic neodnese.
+- **Hledání a „Zeptat se“:** prohledávají jen vlastní a sdílené sešity.
+- **Správci** (`PRISTUP_SPRAVCI`) spravují modely, nastavení, transformace a profily podcastů. Do cizích sešitů nevidí.
+- **Účet:** zpřístupnit lze jen lidem, kteří mají účet a aspoň jednou se přihlásili. Uživatel z UCS se přihlašuje doménovým jménem a heslem (v aplikaci je veden jako `jméno@example.lab`). Místní účet se přihlašuje e-mailem a heslem z `uzivatele.conf`.
+
+## Jak to funguje
 
 ```
 prohlížeč ──HTTPS──> caddy (443) ──> oauth2-proxy ──> dex ──┬─ místní účty (uzivatele.conf)
 https://notebook.example.lab │                              └─ LDAP ldap.example.lab (doménové účty UCS)
                             │
-                            └── podle přihlášeného e-mailu ──> on-u-<zkratka>:8502 ──> surrealdb (databáze u_<zkratka>)
-                                                                     └──> vllm-qwen / vllm-embed / vllm-whisper (sdílené)
+                            ├── /api/*  ──> pristup (práva) ──heslo API──> open_notebook :5055 ──> surrealdb
+                            └── ostatní ──> open_notebook :8502 (rozhraní)          └──> vllm-qwen / vllm-embed / vllm-whisper, searxng
 ```
 
 | Kontejner | Co dělá |
 |---|---|
-| `on-caddy` | HTTPS na `https://notebook.example.lab` (certifikát z CA UCS), přihlášení, směrování na instanci uživatele |
-| `on-oauth2-proxy` | Hlídá přihlášení (cookie `_on_sso`), po přihlášení předá Caddy e-mail uživatele |
-| `on-dex` | Přihlašovací stránka: místní účty a doménové účty z UCS (LDAP) |
-| `on-u-<zkratka>` | Instance Open Notebooku jednoho uživatele (nejvýš 5) |
+| `on-caddy` | HTTPS (certifikát z CA UCS), kontrola přihlášení, `/api/*` posílá do služby přístup |
+| `on-oauth2-proxy` | Hlídá přihlášení (cookie `_on_sso`) a předá e-mail přihlášeného uživatele |
+| `on-dex` | Přihlašovací stránka: doménové účty z UCS (LDAP) a místní účty |
+| `on-pristup` | Služba přístup: vlastní prostory, sdílení, role. Vlastníky a sdílení ukládá do `ON_DATA_DIR/pristup/pristup.sqlite3` |
+| `on-app` | Jedna instance Open Notebooku pro všechny. API má heslo, které zná jen služba přístup. Ven nepublikuje žádné porty |
 
-- Uživatel z UCS se přihlašuje **uživatelským jménem a heslem z domény**. V Open Notebooku je veden jako `<jméno>@example.lab`.
-- Místní účet (pro lidi bez doménového účtu) se přihlašuje **e-mailem a heslem** zapsaným v `uzivatele.conf`.
-- Kdo se přihlásí a v `uzivatele.conf` není, dostane stránku „není zřízena žádná instance“.
-- **Vaše dosavadní data** převezme vaše instance (`puvodni=ano`). Nic se nekopíruje, jen se přepojí.
-- Přihlašovací stránka Dexu je anglicky („Log in to Open Notebook“). Open Notebook za ní je česky.
-- Správce spark-host (`user`, `sudo`) technicky vidí do všech databází. Oddělení platí pro uživatele aplikace.
+- **Dosavadní sešity, zdroje, chaty a podcasty** patří výchozímu vlastníkovi (`PRISTUP_VYCHOZI_VLASTNIK`, vy). Nic se nekopíruje.
+- **Nové adresy API** z budoucích verzí Open Notebooku služba přístup zakáže, dokud je nikdo nezařadí do pravidel (viz [PREVZETI-NOVE-VERZE.md](PREVZETI-NOVE-VERZE.md)).
+- **Přihlašovací stránka** Dexu je anglicky („Log in to Open Notebook“). Open Notebook za ní je česky.
+- **Správce serveru** (`user`, `sudo`) technicky vidí do databáze. Oddělení platí pro uživatele aplikace.
 
-**Paměť:** jedna instance si vezme zhruba 1,5–2 GB RAM, víc při zpracování velkých PDF. Po spuštění všech modelů zbývá na spark-host asi 12 GB, takže pět instancí se vejde jen těsně. V kroku 12 se proto paměť kontroluje.
+**Předpoklad:** nejdřív proveďte v [README.md](README.md) oddíl **Vyhledávání zdrojů na webu (SearXNG)**. Sestaví se v něm image Open Notebooku s českým rozhraním a sdílením a do `.env` se doplní `SEARXNG_SECRET`.
 
-**Předpoklad:** nejdřív proveďte v [README.md](README.md) oddíl **Vyhledávání zdrojů na webu (SearXNG)**. Sestaví se v něm nová image Open Notebooku, kterou instance uživatelů používají, a do `.env` se doplní `SEARXNG_SECRET`.
-
-**Co je potřeba od vás:** heslo uživatele `root` na `ldap.example.lab` (kroky 1–3, přes `su -`) a vaše uživatelské jméno v UCS (krok 9).
+**Co je potřeba od vás:** heslo uživatele `root` na `ldap.example.lab` (kroky 1–3, přes `su -`) a vaše uživatelské jméno v UCS (krok 8).
 
 ---
 
@@ -185,9 +200,9 @@ ls /home/user/open-notebook/deploy/spark
 
 **Očekávaný výstup:**
 ```
-<hash> Hynek Cihlář feat(deploy): Open Notebook pro více uživatelů …
-README.md  VICE-UZIVATELU.md  docker-compose.vice-uzivatelu.yml  docker-compose.yml
-generovat-vice-uzivatelu.py  kopirovat-nastaveni.py  prelozit-transformace.py
+<hash> Hynek Cihlář <poslední commit>
+PREVZETI-NOVE-VERZE.md  README.md  VICE-UZIVATELU.md  docker-compose.vice-uzivatelu.yml  docker-compose.yml
+generovat-vice-uzivatelu.py  prelozit-transformace.py  pristup  searxng
 stav-stahovani.sh  uzivatele.conf.example  whisper.Dockerfile
 ```
 
@@ -279,161 +294,180 @@ displayName: <vaše jméno>
 
 ## Krok 8 – doplnění `.env`
 
+Místo `jnovak` napište své uživatelské jméno v UCS. Tento e-mail bude vlastníkem všech dosavadních sešitů a zároveň správcem.
+
 **Stroj:** spark-host · **Složka:** `/home/user/open-notebook/deploy/spark` · **Terminál:** SSH
 
+Záloha `.env`:
+
 ```bash
-cd /home/user/open-notebook/deploy/spark
-cp .env /home/user/open-notebook-data/env-zaloha-$(date +%Y%m%d-%H%M%S)
-grep -q '^ON_HOSTNAME=' .env || sed -n '/VÍCE UŽIVATELŮ/,$p' .env.example >> .env
-sed -i "s/^OAUTH2_CLIENT_SECRET=$/OAUTH2_CLIENT_SECRET=$(openssl rand -hex 16)/" .env
-sed -i "s/^OAUTH2_COOKIE_SECRET=$/OAUTH2_COOKIE_SECRET=$(openssl rand -hex 16)/" .env
-read -rs -p 'Heslo svc-notebook: ' P; echo; sed -i "s/^LDAP_BIND_PW=$/LDAP_BIND_PW=$P/" .env; unset P
-awk -F= '/^(ON_HOSTNAME|TLS_REZIM|LDAP_ZAPNUTO|LDAP_HOST|LDAP_USERS_DN|LDAP_EMAIL_PRIPONA)=/{print}
-         /^(OAUTH2_CLIENT_SECRET|OAUTH2_COOKIE_SECRET|LDAP_BIND_PW)=/{print $1, length($2)}' .env
+cd /home/user/open-notebook/deploy/spark && cp .env /home/user/open-notebook-data/env-zaloha-$(date +%Y%m%d-%H%M%S) && ls -1t /home/user/open-notebook-data/env-zaloha-* | head -1
 ```
 
-Na výzvu `Heslo svc-notebook:` vložte heslo z kroku 3. Při psaní se nezobrazuje.
+**Očekávaný výstup:** cesta k nové záloze.
 
-**Očekávaný výstup:**
+Doplnění chybějících řádků (už existující řádky zůstanou beze změny):
+
+```bash
+cd /home/user/open-notebook/deploy/spark && for K in ON_HOSTNAME TLS_REZIM OAUTH2_CLIENT_SECRET OAUTH2_COOKIE_SECRET SSO_PRIHLASENI_PLATI LDAP_ZAPNUTO LDAP_NAZEV LDAP_HOST UCS_DNS LDAP_BIND_DN LDAP_BIND_PW LDAP_USERS_DN LDAP_FILTR LDAP_EMAIL_PRIPONA PRISTUP_TOKEN PRISTUP_VYCHOZI_VLASTNIK PRISTUP_SPRAVCI ON_MAX_UPLOAD_MB; do grep -q "^$K=" .env || grep -m1 "^$K=" .env.example >> .env; done && grep -q '^# COMPOSE_FILE=\|^COMPOSE_FILE=' .env || echo '# COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml' >> .env && sed -i 's#^\(\# \)\{0,1\}COMPOSE_FILE=.*#\# COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml#' .env && echo DOPLNENO
 ```
+
+**Očekávaný výstup:** `DOPLNENO`
+
+Ukázkové hodnoty nahraďte svými (doména, LDAP, DNS UCS):
+
+```bash
+cd /home/user/open-notebook/deploy/spark && nano .env
+```
+
+V editoru zkontrolujte a upravte řádky `ON_HOSTNAME`, `LDAP_HOST`, `UCS_DNS`, `LDAP_BIND_DN`, `LDAP_USERS_DN` a `LDAP_EMAIL_PRIPONA`. Uložení a zavření: `Ctrl+O`, `Enter`, `Ctrl+X`.
+
+Vygenerování tajemství (prázdné hodnoty se vyplní, existující zůstanou):
+
+```bash
+cd /home/user/open-notebook/deploy/spark && sed -i "s/^OAUTH2_CLIENT_SECRET=$/OAUTH2_CLIENT_SECRET=$(openssl rand -hex 16)/; s/^OAUTH2_COOKIE_SECRET=$/OAUTH2_COOKIE_SECRET=$(openssl rand -hex 16)/; s/^PRISTUP_TOKEN=$/PRISTUP_TOKEN=$(openssl rand -hex 24)/" .env && echo TAJEMSTVI_OK
+```
+
+**Očekávaný výstup:** `TAJEMSTVI_OK`
+
+Heslo `svc-notebook` z kroku 3. Na výzvu ho vložte, při psaní se nezobrazuje:
+
+```bash
+cd /home/user/open-notebook/deploy/spark && read -rs -p 'Heslo svc-notebook: ' P && echo && sed -i "s/^LDAP_BIND_PW=.*/LDAP_BIND_PW=$P/" .env && unset P && echo HESLO_ULOZENO
+```
+
+**Očekávaný výstup:** `HESLO_ULOZENO`
+
+Vlastník dosavadních sešitů a správce. `jnovak@example.lab` nahraďte `<vaše jméno v UCS>@<LDAP_EMAIL_PRIPONA>`:
+
+```bash
+cd /home/user/open-notebook/deploy/spark && sed -i "s/^PRISTUP_VYCHOZI_VLASTNIK=.*/PRISTUP_VYCHOZI_VLASTNIK=jnovak@example.lab/; s/^PRISTUP_SPRAVCI=.*/PRISTUP_SPRAVCI=jnovak@example.lab/" .env && echo VLASTNIK_OK
+```
+
+**Očekávaný výstup:** `VLASTNIK_OK`
+
+Kontrola:
+
+```bash
+cd /home/user/open-notebook/deploy/spark && awk -F= '/^(ON_HOSTNAME|TLS_REZIM|LDAP_ZAPNUTO|LDAP_HOST|UCS_DNS|LDAP_USERS_DN|LDAP_EMAIL_PRIPONA|PRISTUP_VYCHOZI_VLASTNIK|PRISTUP_SPRAVCI|OPEN_NOTEBOOK_PASSWORD)=/{if ($1=="OPEN_NOTEBOOK_PASSWORD") print $1, length($2); else print} /^(OAUTH2_CLIENT_SECRET|OAUTH2_COOKIE_SECRET|LDAP_BIND_PW|PRISTUP_TOKEN)=/{print $1, length($2)}' .env
+```
+
+**Očekávaný výstup** (pořadí může být jiné):
+```
+OPEN_NOTEBOOK_PASSWORD <číslo větší než 0>
 ON_HOSTNAME=notebook.example.lab
 TLS_REZIM=ucs
 OAUTH2_CLIENT_SECRET 32
 OAUTH2_COOKIE_SECRET 32
 LDAP_ZAPNUTO=true
 LDAP_HOST=ldap.example.lab:636
+UCS_DNS=192.0.2.10
 LDAP_BIND_PW 48
 LDAP_USERS_DN=cn=users,dc=example,dc=lab
 LDAP_EMAIL_PRIPONA=example.lab
+PRISTUP_TOKEN 48
+PRISTUP_VYCHOZI_VLASTNIK=jnovak@example.lab
+PRISTUP_SPRAVCI=jnovak@example.lab
 ```
 
-Pokud v kroku 5 `id -u` / `id -g` nevypsaly `1000`, doplňte (čísla nahraďte):
+`OPEN_NOTEBOOK_PASSWORD` musí mít délku větší než 0. Toto heslo zná jen služba přístup. Pokud je prázdné, vygenerujte ho příkazem `sed -i "s/^OPEN_NOTEBOOK_PASSWORD=.*/OPEN_NOTEBOOK_PASSWORD=$(openssl rand -hex 24)/" .env`.
+
+Pokud v kroku 5 `id -u` nebo `id -g` nevypsaly `1000`, doplňte (čísla nahraďte):
 
 ```bash
-echo 'ON_UID=1001' >> /home/user/open-notebook/deploy/spark/.env
-echo 'ON_GID=1001' >> /home/user/open-notebook/deploy/spark/.env
+cd /home/user/open-notebook/deploy/spark && echo 'ON_UID=1001' >> .env && echo 'ON_GID=1001' >> .env
 ```
 
 ---
 
-## Krok 9 – seznam uživatelů `uzivatele.conf`
+## Krok 9 – místní účty (jen pro lidi bez účtu v UCS)
+
+Uživatelé z UCS se nikam nezapisují, stačí, když se přihlásí. Pokud místní účty nepotřebujete, krok přeskočte.
 
 **Stroj:** spark-host · **Složka:** `/home/user/open-notebook/deploy/spark` · **Terminál:** SSH
 
-```bash
-cd /home/user/open-notebook/deploy/spark
-cp uzivatele.conf.example uzivatele.conf
-chmod 600 uzivatele.conf
-nano uzivatele.conf
-```
-
-V editoru upravte řádky pod hlavičkou:
-
-- **Váš řádek:** místo `jnovak` dejte svoje uživatelské jméno v UCS (to z kroku 7) a ponechte `puvodni=ano`. Vaše instance tak převezme dosavadní sešity a nastavení modelů.
-- **Další uživatelé z domény:** `zkratka  <jméno v UCS>@example.lab  ldap`.
-- **Místní účet** (kdo nemá doménový účet): `zkratka  e-mail  mistni  heslo=<otisk>`. Otisk hesla vytvoříte příkazem níže.
-- Řádky, které nepotřebujete, smažte. Nejvýš 5 uživatelů.
-
-Uložení a zavření editoru: `Ctrl+O`, `Enter`, `Ctrl+X`.
-
-Otisk hesla pro místní účet (heslo se zadá dvakrát a nikde se neuloží):
+Otisk hesla. Heslo se zadá dvakrát a nikam se neuloží:
 
 ```bash
 sudo docker run --rm -it caddy:2-alpine caddy hash-password
 ```
 
-**Očekávaný výstup:**
-```
-Enter password:
-Confirm password:
-$2a$14$<53 znaků>
-```
-
-Celý řádek začínající `$2a$14$` vložte do `uzivatele.conf` za `heslo=`.
-
-Vygenerování konfigurace:
+**Očekávaný výstup:** výzvy `Enter password:` a `Confirm password:`, pak řádek začínající `$2a$14$`.
 
 ```bash
-cd /home/user/open-notebook/deploy/spark
-python3 generovat-vice-uzivatelu.py
+cd /home/user/open-notebook/deploy/spark && test -f uzivatele.conf || cp uzivatele.conf.example uzivatele.conf && chmod 600 uzivatele.conf && nano uzivatele.conf
 ```
 
-**Očekávaný výstup** (příklad pro tři uživatele):
-```
-Uživatelé (3):
-  hynek        <jméno>@example.lab   ldap    kontejner on-u-hynek   databáze open_notebook  API 127.0.0.1:5061  data /home/user/open-notebook-data/notebook_data
-  jana         jana.novakova@example.lab  ldap  kontejner on-u-jana  databáze u_jana        API 127.0.0.1:5062  data /home/user/open-notebook-data/uzivatele/jana
-  host1        host1@notebook.local  mistni  kontejner on-u-host1   databáze u_host1        API 127.0.0.1:5063  data /home/user/open-notebook-data/uzivatele/host1
-  zapsáno: /home/user/open-notebook-data/uzivatele/instance.json
-  zapsáno: /home/user/open-notebook/deploy/spark/vice-uzivatelu/docker-compose.uzivatele.yml
-  zapsáno: /home/user/open-notebook/deploy/spark/vice-uzivatelu/Caddyfile
-  zapsáno: /home/user/open-notebook/deploy/spark/vice-uzivatelu/dex.yaml
-  vytvořena složka: /home/user/open-notebook-data/uzivatele/jana
-  vytvořena složka: /home/user/open-notebook-data/uzivatele/host1
-HOTOVO
-```
-
-Řádek začínající `CHYBA:` přesně řekne, co v `.env` nebo `uzivatele.conf` opravit. Soubor `/home/user/open-notebook-data/uzivatele/instance.json` obsahuje šifrovací klíče instancí. **Zálohujte ho spolu s daty.**
+Na konec souboru přidejte řádek `e-mail heslo=<otisk>`, např. `host1@notebook.local heslo=$2a$14$…`. Uložení a zavření: `Ctrl+O`, `Enter`, `Ctrl+X`.
 
 ---
 
-## Krok 10 – zapnutí režimu více uživatelů a kontrola konfigurace
+## Krok 10 – vygenerování konfigurace a sestavení služby přístup
 
 **Stroj:** spark-host · **Složka:** `/home/user/open-notebook/deploy/spark` · **Terminál:** SSH
 
 ```bash
-cd /home/user/open-notebook/deploy/spark
-sed -i 's/^# COMPOSE_FILE=/COMPOSE_FILE=/' .env
-grep '^COMPOSE_FILE=' .env
-sudo docker compose config --services | sort
-sudo docker compose pull caddy oauth2-proxy dex
-sudo docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1 | tail -1
+cd /home/user/open-notebook/deploy/spark && python3 generovat-vice-uzivatelu.py
 ```
 
 **Očekávaný výstup:**
 ```
-COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml:vice-uzivatelu/docker-compose.uzivatele.yml
-caddy
-dex
-oauth2-proxy
-on-u-host1
-on-u-hynek
-on-u-jana
-searxng
-surrealdb
-vllm-embed
-vllm-qwen
-vllm-whisper
- ✔ caddy Pulled
- ✔ oauth2-proxy Pulled
- ✔ dex Pulled
-Valid configuration
+Přihlášení: LDAP zapnuté, místních účtů 0
+Výchozí vlastník dosavadních sešitů: jnovak@example.lab
+Správci: jnovak@example.lab
+  zapsáno: /home/user/open-notebook/deploy/spark/vice-uzivatelu/Caddyfile
+  zapsáno: /home/user/open-notebook/deploy/spark/vice-uzivatelu/dex.yaml
+  vytvořena složka: /home/user/open-notebook-data/pristup
+HOTOVO
 ```
 
-Služba `open_notebook` (původní `on-app`) v seznamu není. To je správně, v režimu více uživatelů se nespouští.
+Řádek `CHYBA:` řekne, co v `.env` nebo `uzivatele.conf` opravit.
+
+Zapnutí režimu více uživatelů a kontrola:
+
+```bash
+cd /home/user/open-notebook/deploy/spark && sed -i 's/^# COMPOSE_FILE=/COMPOSE_FILE=/' .env && grep '^COMPOSE_FILE=' .env && sudo docker compose config --quiet && sudo docker compose config --services | sort | tr '\n' ' ' && echo
+```
+
+**Očekávaný výstup:**
+```
+COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml
+caddy dex oauth2-proxy open_notebook pristup searxng surrealdb vllm-embed vllm-qwen vllm-whisper
+```
+
+```bash
+sudo -v
+```
+
+```bash
+cd /home/user/open-notebook/deploy/spark && sudo -n docker compose pull caddy oauth2-proxy dex && sudo -n docker compose build pristup 2>&1 | tail -3
+```
+
+**Očekávaný výstup:** `✔ caddy Pulled`, `✔ oauth2-proxy Pulled`, `✔ dex Pulled` a na konci `pristup  Built` (nebo `naming to docker.io/library/open-notebook-pristup:local`).
+
+```bash
+cd /home/user/open-notebook/deploy/spark && sudo -n docker compose run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1 | tail -1
+```
+
+**Očekávaný výstup:** `Valid configuration`
 
 ---
 
-## Krok 11 – záloha a vypnutí původní instance
+## Krok 11 – záloha
 
 Databáze se na chvíli zastaví, aby byla záloha konzistentní. Modely vLLM běží dál.
 
 **Stroj:** spark-host · **Složka:** `/home/user/open-notebook-data` · **Terminál:** SSH
 
 ```bash
-cd /home/user/open-notebook-data
-sudo docker stop on-app on-surrealdb
-sudo tar czf /home/user/zaloha-pred-vice-uzivateli-$(date +%Y%m%d-%H%M).tgz -C /home/user/open-notebook-data surreal_data notebook_data
-ls -lh /home/user/zaloha-pred-vice-uzivateli-*.tgz
-sudo docker rm on-app
+cd /home/user/open-notebook-data && sudo docker stop on-app on-surrealdb && sudo tar czf /home/user/zaloha-pred-sdilenim-$(date +%Y%m%d-%H%M).tgz -C /home/user/open-notebook-data surreal_data notebook_data && ls -lh /home/user/zaloha-pred-sdilenim-*.tgz
 ```
 
 **Očekávaný výstup:**
 ```
 on-app
 on-surrealdb
--rw-r--r-- 1 root root <velikost> ... /home/user/zaloha-pred-vice-uzivateli-<datum>.tgz
-on-app
+-rw-r--r-- 1 root root <velikost> … /home/user/zaloha-pred-sdilenim-<datum>.tgz
 ```
 
 ---
@@ -443,74 +477,39 @@ on-app
 **Stroj:** spark-host · **Složka:** `/home/user/open-notebook/deploy/spark` · **Terminál:** SSH
 
 ```bash
-cd /home/user/open-notebook/deploy/spark
-sudo docker compose up -d
-sleep 60
-sudo docker compose ps --format 'table {{.Name}}\t{{.Status}}'
-for c in $(sudo docker ps --format '{{.Names}}' | grep '^on-u-'); do echo "$c: $(sudo docker logs $c 2>&1 | grep -c 'API initialization completed successfully')"; done
+cd /home/user/open-notebook/deploy/spark && sudo docker compose up -d && sleep 60 && sudo docker compose ps --format 'table {{.Name}}\t{{.Status}}'
+```
+
+**Očekávaný výstup:** všechny kontejnery `Up …`, `on-pristup` a vLLM `Up … (healthy)`. `on-app` už nemá u sebe porty 8502 a 5055.
+
+```bash
+sudo docker logs on-pristup 2>&1 | grep -E 'Pravidla|bez pravidla|Kontrolu' | tail -5
+```
+
+**Očekávaný výstup:** `Pravidla pokrývají všechny adresy API Open Notebooku`. Pokud se objeví `Kontrolu pravidel se nepodařilo provést`, služba startovala dřív než API. Ověřte ji znovu příkazem z oddílu [Převzetí nové verze](PREVZETI-NOVE-VERZE.md#kontrola-pravidel), za minutu už bude API běžet.
+
+```bash
 sudo docker logs on-dex 2>&1 | grep -E 'listening|config connector|error' | tail -5
-sudo docker logs on-caddy 2>&1 | grep -iE 'error|serving' | tail -3
-free -g | head -2
 ```
 
-**Očekávaný výstup:**
-- všechny kontejnery `Up …`, vLLM `Up … (healthy)`
-- každá instance `on-u-…: 1` (pokud `0`, počkejte další minutu, první start dělá migrace databáze, a příkaz `for …` zopakujte)
-- Dex: `config connector: local` a/nebo `config connector: ucs` a `listening on 0.0.0.0:5556` (`(http)`)
-- Caddy: bez řádků s `"level":"error"`
-- `free -g`: sloupec `available` **alespoň 4**. Pokud je nižší, napište mi. Dá se snížit `ON_INSTANCE_MEM_LIMIT` nebo přesunout instance na VM.
+**Očekávaný výstup:** `config connector: ucs` (a případně `local`) a `listening … 0.0.0.0:5556`.
 
 ---
 
-## Krok 13 – nastavení modelů v instancích nových uživatelů
-
-Nové instance jsou prázdné. Skript do nich zkopíruje vaše nastavení modelů (Qwen, bge-m3, Whisper, výchozí modely) a pak se přeloží transformace. **Ve vaší instanci musí být nejdřív nastavený Whisper** (Nastavení → Modely, typ převod řeči na text). Jinak se nepřenese.
-
-Porty instancí jsou ve výpisu z kroku 9. Vaše instance (`puvodni=ano`) je obvykle `5061`. Příkazy opakujte pro každou novou instanci (`5062`, `5063`, …).
-
-**Stroj:** spark-host · **Složka:** `/home/user/open-notebook/deploy/spark` · **Terminál:** SSH
-
-```bash
-cd /home/user/open-notebook/deploy/spark
-curl -s http://127.0.0.1:5062/health; echo
-python3 kopirovat-nastaveni.py --zdroj http://127.0.0.1:5061/api --cil http://127.0.0.1:5062/api
-python3 prelozit-transformace.py --api http://127.0.0.1:5062/api --bez-hesla
-```
-
-**Očekávaný výstup:**
-```
-{"status":"healthy"}
-Přístupové údaje ve zdroji: 3
-  ++ openai_compatible / <název> (http://vllm-qwen:8000/v1)
-  ...
-Modely ve zdroji: 3
-  ++ language        qwen3.8-27b
-  ++ embedding       bge-m3
-  ++ speech_to_text  whisper-large-v3
-Výchozí modely: default_chat_model, default_embedding_model, ...
-Nastavení a výchozí prompt transformací zkopírovány.
-HOTOVO: nových přístupů 3, nových modelů 3
-Záloha uložena: /home/user/open-notebook-data/transformace-zaloha-<datum>.json
-  ++ ... → Rozbor odborného článku
-  ...
-```
-
-Pro jistotu přeložte transformace i ve své instanci. Pokud už přeložené jsou, skript jen vypíše `už je přeloženo`:
-
-```bash
-python3 /home/user/open-notebook/deploy/spark/prelozit-transformace.py --api http://127.0.0.1:5061/api --bez-hesla
-```
-
----
-
-## Krok 14 – zkouška v prohlížeči a kontrola zabezpečení
+## Krok 13 – zkouška přihlášení a zabezpečení
 
 **Stroj:** Mac · **Složka:** `~` · **Terminál:** zsh
 
 ```bash
 curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://notebook.example.lab/
-curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' -H 'X-Auth-Request-Email: jnovak@example.lab' https://notebook.example.lab/api/notebooks
-curl -s -o /dev/null -w '%{http_code}\n' http://spark-host.example.lab:8502/
+```
+
+```bash
+curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' -H 'X-Auth-Request-Email: jnovak@example.lab' -H 'X-Pristup-Token: podvrh' https://notebook.example.lab/api/notebooks
+```
+
+```bash
+curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://spark-host.example.lab:8502/ ; curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://spark-host.example.lab:5055/api/notebooks
 ```
 
 **Očekávaný výstup:**
@@ -518,94 +517,86 @@ curl -s -o /dev/null -w '%{http_code}\n' http://spark-host.example.lab:8502/
 302 https://notebook.example.lab/oauth2/sign_in?rd=https://notebook.example.lab/
 302 https://notebook.example.lab/oauth2/sign_in?rd=https://notebook.example.lab/api/notebooks
 000
+000
 ```
 
-Druhý řádek ověřuje, že podvržená hlavička s cizím e-mailem nikam nepustí. Třetí ověřuje, že starý port 8502 už není dostupný. Pokud `curl` hlásí chybu certifikátu, Mac nedůvěřuje CA UCS. Kořenový certifikát `http://ldap.example.lab/ucs-root-ca.crt` je pak potřeba přidat do Klíčenky jako důvěryhodný.
+Druhý příkaz ověřuje, že podvržené hlavičky nikam nepustí. Třetí ověřuje, že aplikace není dostupná mimo Caddy. `curl` při chybě certifikátu znamená, že Mac nedůvěřuje CA UCS: kořenový certifikát `http://ldap.example.lab/ucs-root-ca.crt` přidejte do Klíčenky jako důvěryhodný.
 
-V prohlížeči otevřete **https://notebook.example.lab**:
+**Stroj:** Mac · **Prohlížeč**
 
-1. Objeví se přihlášení Dexu. Pokud jsou zapnuté místní účty i LDAP, vyberte **„Doménový účet (UCS)“**.
-2. Zadejte uživatelské jméno a heslo z UCS.
-3. Otevře se váš Open Notebook s dosavadními sešity, bez dalšího hesla.
-4. Odhlášení: **https://notebook.example.lab/oauth2/sign_out**
-
-Stejně vyzkoušejte jiného uživatele, nejlépe v anonymním okně. Měl by vidět prázdný Open Notebook s nastavenými modely.
+1. Otevřete **https://notebook.example.lab**, zvolte **Doménový účet (UCS)** a přihlaste se.
+2. Otevřete **https://notebook.example.lab/api/pristup/ja**. Musí ukázat `{"email":"jnovak@example.lab","spravce":true}`, tedy stejný e-mail jako `PRISTUP_VYCHOZI_VLASTNIK`. Pokud se liší, opravte `PRISTUP_VYCHOZI_VLASTNIK` a `PRISTUP_SPRAVCI` v `.env` a spusťte `sudo docker compose up -d pristup`.
+3. Vraťte se na **https://notebook.example.lab**. Uvidíte své dosavadní sešity a nad nimi přepínač **Vše / Moje sešity / Sdílené se mnou**.
 
 ---
 
-## Přidání, změna a odebrání uživatele
+## Krok 14 – zkouška sdílení se dvěma účty
+
+**Stroj:** Mac · **Prohlížeč:** běžné okno (vy) a anonymní okno (druhý uživatel, z UCS nebo místní účet)
+
+1. **Druhý uživatel** se v anonymním okně přihlásí. Uvidí prázdný seznam sešitů: do vašeho prostoru nevidí.
+2. **Vy** otevřete jeden sešit a klikněte na **Sdílet** → **Vybraným**. Do pole napište začátek e-mailu druhého uživatele, vyberte ho, nechte roli **Čtenář** a klikněte na **Uložit**. Na kartě sešitu se objeví „Sdíleno: 1“.
+3. **Druhý uživatel** obnoví stránku. Sešit uvidí se štítkem **„Sdíleno · Čtenář“**. Může ho číst a chatovat, ale nemůže přidat zdroj ani poznámku: aplikace ohlásí „K tomu nemáte oprávnění“.
+4. **Vy** v dialogu Sdílet zvolte **Nikomu** a uložte. Druhému uživateli sešit po obnovení stránky zmizí.
+
+---
+
+## Přidání a odebrání uživatelů
+
+- **Uživatel z UCS:** nic se nezakládá. Přihlásí se doménovým účtem a od té chvíle mu lze sdílet sešity. Pokud je v `.env` `LDAP_FILTR` omezený na skupinu, přidejte ho do ní v UCS.
+- **Odebrání uživatele z UCS:** zablokujte nebo smažte jeho účet v UCS. Jeho sešity zůstanou uložené.
+- **Místní účet:** postup z kroku 9 a pak:
 
 **Stroj:** spark-host · **Složka:** `/home/user/open-notebook/deploy/spark` · **Terminál:** SSH
 
 ```bash
-cd /home/user/open-notebook/deploy/spark
-nano uzivatele.conf
-python3 generovat-vice-uzivatelu.py
-sudo docker compose up -d --remove-orphans
-sudo docker compose restart caddy dex
-sudo docker compose ps --format 'table {{.Name}}\t{{.Status}}'
+cd /home/user/open-notebook/deploy/spark && python3 generovat-vice-uzivatelu.py && sudo docker compose restart dex
 ```
 
-**Očekávaný výstup:** výpis uživatelů a `HOTOVO`, potom nová instance `on-u-<zkratka>` ve stavu `Up`. U nového uživatele pokračujte krokem 13 s jeho portem.
+**Očekávaný výstup:** výpis s `místní účet: …` a `HOTOVO`, pak `Container on-dex Started`.
 
-- **Odebraný uživatel:** jeho kontejner zmizí (`--remove-orphans`), data zůstanou v `/home/user/open-notebook-data/uzivatele/<zkratka>` a v databázi `u_<zkratka>`. Když ho vrátíte se stejnou zkratkou, dostane svá data zpět.
-- **Změna hesla místního účtu:** nový otisk (`caddy hash-password` z kroku 9) do `uzivatele.conf`, pak `generovat-vice-uzivatelu.py` a `restart caddy dex`.
-- **Doménový účet:** heslo se mění v UCS. V Open Notebooku se nic nedělá.
-
-## Aktualizace na novou verzi
-
-**Stroj:** spark-host · **Složka:** `/home/user/open-notebook/deploy/spark` · **Terminál:** SSH
+Změna správců nebo výchozího vlastníka v `.env`:
 
 ```bash
-cd /home/user/open-notebook
-git pull
-cd /home/user/open-notebook/deploy/spark
-sudo -v
-nohup sudo -n docker compose --profile jedna-instance build open_notebook > /home/user/open-notebook-data/build-$(date +%Y%m%d-%H%M).log 2>&1 &
+cd /home/user/open-notebook/deploy/spark && sudo docker compose up -d pristup
 ```
 
-Sestavení trvá 10–25 minut. Doběhlo, když `pgrep -f "docker compose" || echo DOBEHLO` vypíše `DOBEHLO`. Úspěšně, pokud log ukazuje `open_notebook  Built` (nebo `naming to docker.io/library/open-notebook-cs:local`):
+## Převzetí nové verze Open Notebooku
 
-```bash
-tail -3 $(ls -t /home/user/open-notebook-data/build-*.log | head -1)
-```
-
-Potom vygenerujte konfiguraci a restartujte instance (vLLM zůstanou běžet):
-
-```bash
-cd /home/user/open-notebook/deploy/spark
-python3 generovat-vice-uzivatelu.py
-sudo docker compose up -d --remove-orphans
-sudo docker compose ps --format 'table {{.Name}}\t{{.Status}}'
-```
+Postup je v [PREVZETI-NOVE-VERZE.md](PREVZETI-NOVE-VERZE.md). Služba přístup u nové verze zakáže každou adresu API, kterou nezná, a vypíše ji do logu.
 
 ## Záloha
 
-Zálohujte celou složku `/home/user/open-notebook-data`. Obsahuje databázi (`surreal_data`), soubory všech uživatelů (`notebook_data`, `uzivatele/`), **šifrovací klíče instancí** (`uzivatele/instance.json`) a certifikáty (`caddy/certs`). Navíc zálohujte `/home/user/open-notebook/deploy/spark/.env` a `uzivatele.conf`.
+Zálohujte celou složku `/home/user/open-notebook-data`:
+
+| Složka nebo soubor | Obsah |
+|---|---|
+| `surreal_data` | databáze |
+| `notebook_data` | nahrané soubory |
+| **`pristup/pristup.sqlite3`** | vlastníci a sdílení sešitů |
+| `caddy/certs` | certifikáty |
+
+Navíc zálohujte `/home/user/open-notebook/deploy/spark/.env` a `uzivatele.conf`. **Bez `pristup.sqlite3` by se všechny sešity po obnově přiřadily výchozímu vlastníkovi.**
 
 ## Návrat do režimu jednoho uživatele
 
 **Stroj:** spark-host · **Složka:** `/home/user/open-notebook/deploy/spark` · **Terminál:** SSH
 
 ```bash
-cd /home/user/open-notebook/deploy/spark
-sudo docker compose down caddy oauth2-proxy dex
-sudo docker ps --format '{{.Names}}' | grep '^on-u-' | xargs -r sudo docker rm -f
-sed -i 's/^COMPOSE_FILE=/# COMPOSE_FILE=/' .env
-sudo docker compose up -d open_notebook
+cd /home/user/open-notebook/deploy/spark && sudo docker compose down caddy oauth2-proxy dex pristup && sed -i 's/^COMPOSE_FILE=/# COMPOSE_FILE=/' .env && sudo docker compose up -d open_notebook
 ```
 
-Původní `on-app` (porty 8502/5055, sdílené heslo) má vaše data (databáze `open_notebook`). Data ostatních uživatelů zůstanou uložená.
+**Očekávaný výstup:** kontejnery zastavené a `Container on-app Started`. Open Notebook je pak opět na portu 8502 se sdíleným heslem (`OPEN_NOTEBOOK_PASSWORD`) a všichni vidí všechno. Údaje o vlastnících a sdílení zůstanou v `pristup.sqlite3` pro případný návrat.
 
 ## Řešení potíží
 
 | Příznak | Příčina a řešení |
 |---|---|
-| Prohlížeč hlásí nedůvěryhodný certifikát | Počítač nedůvěřuje CA UCS. Importujte `http://ldap.example.lab/ucs-root-ca.crt`. Dočasně lze v `.env` nastavit `TLS_REZIM=interni`, pak `generovat-vice-uzivatelu.py` a `sudo docker compose restart caddy`. |
-| Dex: „Internal Server Error“ / „Login error“ po zadání hesla | `sudo docker logs on-dex 2>&1 \| tail -20`. `Invalid credentials` znamená špatné heslo `svc-notebook` v `.env` (zopakujte krok 7). `no such host` znamená problém s DNS. `x509` znamená, že chybí `ucs-root-ca.crt` (krok 6). |
-| Dex: „Invalid username and password“ | Špatné heslo uživatele. U doménových účtů se zadává uživatelské jméno (ne e-mail), u místních e-mail. |
-| „Pro účet … není zřízena žádná instance“ | E-mail ve zprávě se neshoduje s `uzivatele.conf`. Opravte řádek (u LDAP `<jméno v UCS>@example.lab`, malými písmeny), pak `generovat-vice-uzivatelu.py` a `sudo docker compose restart caddy`. |
-| Smyčka přesměrování / „Unable to find a valid CSRF token“ | Smažte v prohlížeči cookies pro `notebook.example.lab`. Zkontrolujte, že `OAUTH2_COOKIE_SECRET` má 32 znaků (krok 8). |
-| `on-dex` se restartuje, v logu `permission denied` u `config.yaml` | UID ve `.env` (`ON_UID`, `ON_GID`) neodpovídá vlastníkovi souboru `vice-uzivatelu/dex.yaml` (`ls -ln vice-uzivatelu/dex.yaml`). |
-| Instance `on-u-…` skončila (`Exited (137)`) | Došla paměť. Ověřte `free -g` a `sudo docker stats --no-stream`. Snižte počet instancí nebo `ON_INSTANCE_MEM_LIMIT`. |
-| V nové instanci nejsou modely | Krok 13 neproběhl nebo hlásil chybu. Spusťte ho znovu, je bezpečné ho opakovat. |
+| Po přihlášení prázdný seznam sešitů u vás | E-mail z `/api/pristup/ja` se liší od `PRISTUP_VYCHOZI_VLASTNIK` (krok 13). |
+| Aplikace chce heslo (přihlašovací stránka Open Notebooku) | Prohlížeč volá API mimo službu přístup. Zkontrolujte `API_URL` v `sudo docker compose config` (musí být `https://notebook.example.lab`) a obnovte stránku `Cmd+Shift+R`. |
+| „Tato funkce není v pravidlech přístupu povolená“ | Nová verze Open Notebooku přidala adresu API. Viz [PREVZETI-NOVE-VERZE.md](PREVZETI-NOVE-VERZE.md). |
+| „Tato osoba nemá účet v Open Notebooku“ při sdílení | Dotyčný se ještě nikdy nepřihlásil. Po prvním přihlášení ho dialog nabídne. |
+| Dex: „Login error“ po zadání hesla | `sudo docker logs on-dex 2>&1 \| tail -20`. `Invalid credentials` znamená špatné heslo `svc-notebook` v `.env`. `no such host` je problém s DNS (`UCS_DNS`). `x509` znamená, že chybí `ucs-root-ca.crt`. |
+| Smyčka přesměrování / „Unable to find a valid CSRF token“ | Smažte cookies pro `notebook.example.lab`. Zkontrolujte, že `OAUTH2_COOKIE_SECRET` má 32 znaků. |
+| `on-pristup` se restartuje | `sudo docker logs on-pristup 2>&1 \| tail -20`. `PRISTUP_TOKEN musí mít…` nebo `OPEN_NOTEBOOK_PASSWORD musí být…` znamená doplnit `.env`. `unable to open database file` znamená, že `ON_UID` / `ON_GID` neodpovídá vlastníkovi složky `/home/user/open-notebook-data/pristup`. |
+| `on-dex` hlásí `permission denied` u `config.yaml` | `ON_UID` / `ON_GID` v `.env` neodpovídá vlastníkovi `vice-uzivatelu/dex.yaml` (`ls -ln vice-uzivatelu/dex.yaml`). |

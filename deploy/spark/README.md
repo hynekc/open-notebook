@@ -29,7 +29,7 @@ Data jsou mimo repozitář v `/home/user/open-notebook-data`, modely v `/home/us
 
 Paměť (128 GB unified): Qwen `--gpu-memory-utilization 0.70`, bge-m3 `0.06`, Whisper `0.05`; zbytek pro systém a aplikaci. Na spark-host proto nesmí současně běžet jiný velký model.
 
-**Více uživatelů** (každý vlastní instanci, přihlášení doménovým účtem z UCS nebo místním účtem): [VICE-UZIVATELU.md](VICE-UZIVATELU.md).
+**Více uživatelů** (každý vlastní prostor, sdílení vybraných sešitů, přihlášení doménovým účtem z UCS nebo místním účtem): [VICE-UZIVATELU.md](VICE-UZIVATELU.md). Převzetí nové verze Open Notebooku: [PREVZETI-NOVE-VERZE.md](PREVZETI-NOVE-VERZE.md).
 
 Všechny příkazy níže se spouštějí na stroji **spark-host** pod uživatelem **user**, v terminálu přes SSH z Macu (`Mac`). Konfigurace v prohlížeči (krok 10) se dělá na Macu.
 
@@ -420,7 +420,7 @@ V aplikaci službu přidáte jako konfiguraci **OpenAI Compatible** se základn�
 
 Služba `searxng` (kontejner `on-searxng`) je vlastní vyhledávač: dotazy předává veřejným vyhledávačům bez API klíčů a výsledky vrací Open Notebooku ve formátu JSON. V aplikaci pak přibude v dialogu **Přidat zdroj** karta **Vyhledat na webu** a v nabídce sešitu **Přidat zdroj → Vyhledat na webu**. Nastavení je v `searxng/settings.yml`, tajný klíč v `.env` (`SEARXNG_SECRET`). Vypnutí: `WEB_SEARCH_URL=` (prázdné) v `.env` a `sudo docker compose up -d`.
 
-Platí pro režim jednoho uživatele (kontejner `on-app`). V režimu více uživatelů je postup v [VICE-UZIVATELU.md](VICE-UZIVATELU.md), kde se image sestavuje s `--profile jedna-instance`.
+Platí pro režim jednoho uživatele (API na `127.0.0.1:5055`). V režimu více uživatelů API ven nevede; kontrola vyhledávání je pak v prohlížeči.
 
 ### 1. Nová verze repozitáře a tajný klíč SearXNG
 

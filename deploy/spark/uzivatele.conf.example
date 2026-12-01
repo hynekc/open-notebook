@@ -1,20 +1,10 @@
-# Uživatelé Open Notebooku (nejvýš 5)
+# Místní účty Open Notebooku – pro lidi, kteří nemají doménový účet v UCS
 # Zkopírujte do uzivatele.conf (soubor není v gitu) a upravte.
+# Uživatelé z UCS (LDAP) se sem NEpíšou – přihlásí se svým doménovým účtem.
 # Po každé změně spusťte: python3 generovat-vice-uzivatelu.py
 #
-# Sloupce oddělené mezerami:
-#   zkratka   – název instance: malá písmena bez diakritiky, číslice, pomlčka
-#               (kontejner on-u-<zkratka>, databáze u_<zkratka>)
-#   e-mail    – podle něj se po přihlášení vybere instance
-#               ldap:   <uživatelské jméno v UCS>@<LDAP_EMAIL_PRIPONA z .env>
-#               mistni: libovolný e-mail, uživatel ho zadává při přihlášení
-#   zdroj     – ldap (účet v UCS) nebo mistni (účet jen pro Open Notebook)
-#   volby     – heslo=<bcrypt otisk>   povinné u zdroje mistni
-#               puvodni=ano            převezme data dosavadní jednouživatelské
-#                                      instance (databáze open_notebook,
-#                                      složka notebook_data); nejvýš jeden řádek
+# Každý řádek:  e-mail  heslo=<bcrypt otisk>
+#   e-mail – zadává se při přihlášení; podle něj se uživateli sdílí sešity
+#   otisk  – vytvoří příkaz:  sudo docker run --rm -it caddy:2-alpine caddy hash-password
 #
-# zkratka  e-mail                    zdroj   volby
-hynek      jnovak@example.lab        ldap    puvodni=ano
-jana       jana.novakova@example.lab  ldap
-host1      host1@notebook.local      mistni  heslo=$2a$14$NAHRADTE.OTISKEM.Z.PRIKAZU.caddy.hash-password.xxxxxxxxxxxx
+# host1@notebook.local   heslo=$2a$14$NAHRADTE.OTISKEM.Z.PRIKAZU.caddy.hash-password.xxxxxxxxxxxx
