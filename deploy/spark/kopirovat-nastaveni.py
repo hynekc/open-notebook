@@ -3,7 +3,7 @@
 
 Autor: Hynek Cihlář (Bc. Hynek Cihlář)
 
-Použití na spark-host při zakládání nového uživatele: hotové nastavení
+Použití na serveru při zakládání nového uživatele: hotové nastavení
 z vaší instance (přístupy k vLLM, modely Qwen / bge-m3 / Whisper, výchozí
 modely, nastavení zpracování obsahu, výchozí prompt transformací) se
 přenese do čisté instance nového uživatele.

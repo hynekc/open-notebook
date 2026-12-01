@@ -2,6 +2,19 @@
 
 Autor nasazení: **Hynek Cihlář** (Bc. Hynek Cihlář)
 
+> **Ukázkové hodnoty.** Návod používá místo skutečných údajů ukázky. Nahraďte je svými, ty patří jen do `.env` (soubor není v gitu):
+>
+> | V návodu | Význam |
+> |---|---|
+> | `spark-host`, `192.0.2.20` | server DGX Spark s Open Notebookem |
+> | `user`, `/home/user` | uživatel na serveru a jeho domovská složka |
+> | `ldap.example.lab`, `192.0.2.10` | server UCS (DNS, CA, LDAP) |
+> | `example.lab`, `dc=example,dc=lab` | doména a LDAP báze |
+> | `notebook.example.lab` | adresa Open Notebooku pro uživatele |
+> | `Mac` | počítač, ze kterého se k serverům připojujete |
+>
+> Když přejmenujete složku nasazení nebo začnete z jiné, nastavte v `.env` `COMPOSE_PROJECT_NAME` na dosavadní název projektu (`sudo docker compose ls`). Jinak compose nepozná už běžící kontejnery.
+
 Open Notebook sám umí jen jednoho uživatele se sdíleným heslem. Proto má **každý uživatel vlastní instanci**: vlastní databázi, vlastní složku s nahranými soubory a vlastní šifrovací klíč. Nikdo nevidí sešity, zdroje ani poznámky ostatních. Jazykový model, embedding a Whisper jsou společné, takže na Sparku běží jen jednou.
 
 ```

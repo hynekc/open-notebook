@@ -1,4 +1,4 @@
-# Uživatelé Open Notebooku na spark-host (nejvýš 5)
+# Uživatelé Open Notebooku (nejvýš 5)
 # Zkopírujte do uzivatele.conf (soubor není v gitu) a upravte.
 # Po každé změně spusťte: python3 generovat-vice-uzivatelu.py
 #

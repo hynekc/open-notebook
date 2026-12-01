@@ -1,4 +1,4 @@
-# vLLM pro přepis řeči (Whisper) na spark-host
+# vLLM pro přepis řeči (Whisper) na DGX Sparku
 # Autor: Hynek Cihlář (Bc. Hynek Cihlář)
 #
 # Image vllm/vllm-openai:qwen38 neobsahuje knihovny pro čtení zvuku, takže

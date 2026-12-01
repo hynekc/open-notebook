@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vygeneruje konfiguraci Open Notebooku pro více uživatelů (spark-host).
+"""Vygeneruje konfiguraci Open Notebooku pro více uživatelů (jeden DGX Spark).
 
 Autor: Hynek Cihlář (Bc. Hynek Cihlář)
 
@@ -134,7 +134,7 @@ def nacti_uzivatele(soubor: Path, env: dict[str, str]) -> list[dict]:
         raise ChybaKonfigurace("uzivatele.conf neobsahuje žádného uživatele")
     if len(uzivatele) > MAX_UZIVATELU:
         raise ChybaKonfigurace(
-            f"uzivatele.conf: {len(uzivatele)} uživatelů, na spark-host je počítáno nejvýš s {MAX_UZIVATELU}"
+            f"uzivatele.conf: {len(uzivatele)} uživatelů, na jednom Sparku je počítáno nejvýš s {MAX_UZIVATELU}"
         )
     for klic in ("zkratka", "email"):
         hodnoty = [u[klic] for u in uzivatele]
@@ -192,7 +192,7 @@ def slozka_dat(u: dict, data_dir: str) -> str:
 def compose_uzivatelu(
     uzivatele: list[dict], instance: dict, env: dict[str, str]
 ) -> str:
-    data_dir = env.get("ON_DATA_DIR", "/home/user/open-notebook-data")
+    data_dir = env["ON_DATA_DIR"]
     host = env["ON_HOSTNAME"]
     radky = [
         "# VYGENEROVÁNO skriptem generovat-vice-uzivatelu.py – neupravujte ručně.",
@@ -227,7 +227,7 @@ def compose_uzivatelu(
             "    <<: *open-notebook",
             f"    container_name: on-u-{u['zkratka']}",
             "    ports:",
-            f'      - "127.0.0.1:{i["port_api"]}:5055"   # API jen pro správce na spark-host',
+            f'      - "127.0.0.1:{i["port_api"]}:5055"   # API jen pro správce na serveru',
             "    environment:",
             "      <<: *open-notebook-env",
             f"      SURREAL_DATABASE: {nazev_databaze(u)}",
@@ -426,11 +426,16 @@ def main() -> int:
 
     try:
         env = nacti_env(Path(args.env))
-        for klic in ("ON_HOSTNAME", "OAUTH2_CLIENT_SECRET", "OAUTH2_COOKIE_SECRET"):
+        for klic in (
+            "ON_HOSTNAME",
+            "ON_DATA_DIR",
+            "OAUTH2_CLIENT_SECRET",
+            "OAUTH2_COOKIE_SECRET",
+        ):
             if not env.get(klic):
                 raise ChybaKonfigurace(f"V .env chybí {klic}")
         uzivatele = nacti_uzivatele(Path(args.uzivatele), env)
-        data_dir = env.get("ON_DATA_DIR", "/home/user/open-notebook-data")
+        data_dir = env["ON_DATA_DIR"]
         soubor_instanci = Path(data_dir) / "uzivatele" / "instance.json"
         instance, zmena = nacti_instance(soubor_instanci, uzivatele, env)
 

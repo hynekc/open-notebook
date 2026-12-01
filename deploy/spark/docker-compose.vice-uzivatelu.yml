@@ -1,4 +1,4 @@
-# Open Notebook pro více uživatelů na spark-host
+# Open Notebook pro více uživatelů na jednom DGX Sparku
 # Autor: Hynek Cihlář (Bc. Hynek Cihlář)
 #
 # Doplněk k docker-compose.yml. Každý uživatel má vlastní instanci Open
@@ -30,9 +30,9 @@ services:
       - "443:443"
     volumes:
       - ./vice-uzivatelu/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ${ON_DATA_DIR:-/home/user/open-notebook-data}/caddy/certs:/certs:ro
-      - ${ON_DATA_DIR:-/home/user/open-notebook-data}/caddy/data:/data
-      - ${ON_DATA_DIR:-/home/user/open-notebook-data}/caddy/config:/config
+      - ${ON_DATA_DIR:?Nastavte ON_DATA_DIR v .env}/caddy/certs:/certs:ro
+      - ${ON_DATA_DIR:?Nastavte ON_DATA_DIR v .env}/caddy/data:/data
+      - ${ON_DATA_DIR:?Nastavte ON_DATA_DIR v .env}/caddy/config:/config
     depends_on:
       - oauth2-proxy
       - dex
@@ -79,11 +79,11 @@ services:
     # dex.yaml má práva 600 a patří uživateli user – Dex ho čte pod jeho UID
     user: "${ON_UID:-1000}:${ON_GID:-1000}"
     command: ["dex", "serve", "/etc/dex/config.yaml"]
-    # spark-host má v DNS i 192.0.2.1 a 8.8.8.8, které example.lab neznají.
-    # Dex proto ptáme jen na DNS z UCS, aby LDAP server našel vždy.
+    # Server může mít v DNS i servery, které doménu UCS neznají (např. 8.8.8.8).
+    # Dex se proto ptá jen DNS serveru UCS (UCS_DNS v .env), aby LDAP našel vždy.
     dns:
-      - ${UCS_DNS:-192.0.2.10}
+      - ${UCS_DNS:?Nastavte UCS_DNS v .env}
     volumes:
       - ./vice-uzivatelu/dex.yaml:/etc/dex/config.yaml:ro
-      - ${ON_DATA_DIR:-/home/user/open-notebook-data}/caddy/certs/ucs-root-ca.crt:/etc/dex/ucs-root-ca.crt:ro
+      - ${ON_DATA_DIR:?Nastavte ON_DATA_DIR v .env}/caddy/certs/ucs-root-ca.crt:/etc/dex/ucs-root-ca.crt:ro
     restart: unless-stopped

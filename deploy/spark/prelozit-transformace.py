@@ -11,7 +11,7 @@ a také český výchozí prompt transformací. Vlastní transformace nemění.
 Před změnou uloží zálohu původních hodnot do JSON souboru (--zaloha).
 Skript lze spustit opakovaně: pozná anglické i již přeložené záznamy.
 
-Použití (na spark-host, složka /home/user/open-notebook/deploy/spark):
+Použití (na serveru, ve složce deploy/spark repozitáře):
     python3 prelozit-transformace.py --nanecisto     # jen vypíše, co by změnil
     python3 prelozit-transformace.py                  # provede změny
 
@@ -192,14 +192,19 @@ Jsi můj asistent pro učení a pomáháš mi zpracovávat a přetvářet obsah,
 - Odpovídej vždy česky, i když je vstupní text v jiném jazyce."""
 
 
-def nacti_heslo(skript_dir: Path) -> str:
-    heslo = os.environ.get("OPEN_NOTEBOOK_PASSWORD", "")
+def nacti_z_env(skript_dir: Path, klic: str) -> str:
+    """Hodnota z proměnné prostředí, jinak ze souboru .env vedle skriptu."""
+    hodnota = os.environ.get(klic, "")
     env = skript_dir / ".env"
-    if not heslo and env.exists():
+    if not hodnota and env.exists():
         for radek in env.read_text(encoding="utf-8").splitlines():
-            if radek.startswith("OPEN_NOTEBOOK_PASSWORD="):
-                heslo = radek.split("=", 1)[1].strip()
-    return heslo
+            if radek.startswith(klic + "="):
+                hodnota = radek.split("=", 1)[1].strip()
+    return hodnota
+
+
+def nacti_heslo(skript_dir: Path) -> str:
+    return nacti_z_env(skript_dir, "OPEN_NOTEBOOK_PASSWORD")
 
 
 def api(metoda: str, url: str, heslo: str, data: dict | None = None):
@@ -223,8 +228,8 @@ def main() -> int:
     )
     parser.add_argument(
         "--zaloha",
-        default=f"/home/user/open-notebook-data/transformace-zaloha-{dt.datetime.now():%Y%m%d-%H%M%S}.json",
-        help="soubor se zálohou původních hodnot",
+        default=None,
+        help="soubor se zálohou původních hodnot (výchozí ON_DATA_DIR z .env)",
     )
     parser.add_argument(
         "--bez-vychoziho-promptu", action="store_true", help="výchozí prompt neměnit"
@@ -235,6 +240,11 @@ def main() -> int:
         help="instance bez hesla (režim více uživatelů – přihlašuje Caddy/Dex)",
     )
     args = parser.parse_args()
+    if args.zaloha is None:
+        slozka = nacti_z_env(skript_dir, "ON_DATA_DIR") or str(skript_dir)
+        args.zaloha = str(
+            Path(slozka) / f"transformace-zaloha-{dt.datetime.now():%Y%m%d-%H%M%S}.json"
+        )
 
     heslo = "" if args.bez_hesla else nacti_heslo(skript_dir)
     try:

@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
-# Stav stahování a startu modelů Open Notebooku na spark-host.
+# Stav stahování a startu modelů Open Notebooku na DGX Sparku.
 # Autor: Hynek Cihlář (Bc. Hynek Cihlář)
 #
 # Použití (jako root, aby fungoval docker):
-#   sudo watch -n 10 /home/user/open-notebook/deploy/spark/stav-stahovani.sh
+#   sudo watch -n 10 <repozitář>/deploy/spark/stav-stahovani.sh
 # Ukončení: Ctrl+C
 
-HF="${HF_CACHE_DIR:-/home/user/.cache/huggingface}"
+# HF_CACHE_DIR z prostředí, jinak z .env vedle skriptu
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+HF="${HF_CACHE_DIR:-$(grep -m1 '^HF_CACHE_DIR=' "$DIR/.env" 2>/dev/null | cut -d= -f2-)}"
+if [ -z "$HF" ]; then
+  echo "Chybí HF_CACHE_DIR (v $DIR/.env)"; exit 1
+fi
 QWEN="$HF/hub/models--Qwen--Qwen3.8-27B-FP8"
 BGE="$HF/hub/models--BAAI--bge-m3"
 WSP="$HF/hub/models--openai--whisper-large-v3"

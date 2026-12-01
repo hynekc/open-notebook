@@ -1,4 +1,4 @@
-# SearXNG pro Open Notebook na spark-host (vyhledávání nových zdrojů na webu)
+# SearXNG pro Open Notebook na DGX Sparku (vyhledávání nových zdrojů na webu)
 # Autor: Hynek Cihlář (Bc. Hynek Cihlář)
 #
 # Běží jen ve vnitřní síti docker compose (a na 127.0.0.1 pro kontrolu).

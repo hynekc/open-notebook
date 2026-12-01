@@ -1,4 +1,4 @@
-# Open Notebook (česká lokalizace) na DGX Spark spark-host
+# Open Notebook (česká lokalizace) na jednom DGX Sparku
 # Autor nasazení: Hynek Cihlář (Bc. Hynek Cihlář)
 #
 # Čtyři služby na jednom Sparku:
@@ -12,8 +12,8 @@
 # Spouští se ze složky deploy/spark (viz README.md):
 #   docker compose up -d
 #
-# Data leží mimo repozitář v ON_DATA_DIR (výchozí /home/user/open-notebook-data),
-# modely v HF_CACHE_DIR (výchozí /home/user/.cache/huggingface).
+# Data leží mimo repozitář v ON_DATA_DIR, modely v HF_CACHE_DIR (obojí v .env).
+# Místní údaje (adresy, domény, cesty, hesla) patří jen do .env, ne do repozitáře.
 
 name: open-notebook
 
@@ -29,9 +29,9 @@ services:
     environment:
       - HF_HOME=/root/.cache/huggingface
     volumes:
-      - ${HF_CACHE_DIR:-/home/user/.cache/huggingface}:/root/.cache/huggingface
+      - ${HF_CACHE_DIR:?Nastavte HF_CACHE_DIR v .env}:/root/.cache/huggingface
     ports:
-      # Jen pro kontroly z spark-host (curl). Open Notebook volá vLLM přes
+      # Jen pro kontroly ze serveru (curl). Open Notebook volá vLLM přes
       # vnitřní síť compose (http://vllm-qwen:8000/v1).
       - "127.0.0.1:${QWEN_HOST_PORT:-8010}:8000"
     deploy:
@@ -88,7 +88,7 @@ services:
     environment:
       - HF_HOME=/root/.cache/huggingface
     volumes:
-      - ${HF_CACHE_DIR:-/home/user/.cache/huggingface}:/root/.cache/huggingface
+      - ${HF_CACHE_DIR:?Nastavte HF_CACHE_DIR v .env}:/root/.cache/huggingface
     ports:
       - "127.0.0.1:${EMBED_HOST_PORT:-8011}:8000"
     deploy:
@@ -137,7 +137,7 @@ services:
       # (viz README, Přepis řeči) a služba běží offline.
       - HF_HUB_OFFLINE=${WHISPER_HF_OFFLINE:-1}
     volumes:
-      - ${HF_CACHE_DIR:-/home/user/.cache/huggingface}:/root/.cache/huggingface
+      - ${HF_CACHE_DIR:?Nastavte HF_CACHE_DIR v .env}:/root/.cache/huggingface
     ports:
       - "127.0.0.1:${WHISPER_HOST_PORT:-8012}:8000"
     deploy:
@@ -173,14 +173,14 @@ services:
     user: root
     # Port se nepublikuje: Open Notebook se k databázi připojuje přes vnitřní síť.
     volumes:
-      - ${ON_DATA_DIR:-/home/user/open-notebook-data}/surreal_data:/mydata
+      - ${ON_DATA_DIR:?Nastavte ON_DATA_DIR v .env}/surreal_data:/mydata
     environment:
       - SURREAL_EXPERIMENTAL_GRAPHQL=true
     restart: unless-stopped
 
   searxng:
     # Vyhledávání nových zdrojů na webu („Přidat zdroj“ → „Vyhledat na webu“).
-    # Dotazy jdou z spark-host na veřejné vyhledávače, bez API klíčů.
+    # Dotazy jdou ze serveru na veřejné vyhledávače, bez API klíčů.
     image: ${SEARXNG_IMAGE:-searxng/searxng:latest}
     container_name: on-searxng
     ports:
@@ -222,7 +222,7 @@ services:
       # Vyhledávání zdrojů na webu přes SearXNG (prázdná hodnota = vypnuto)
       - OPEN_NOTEBOOK_WEB_SEARCH_URL=${WEB_SEARCH_URL-http://searxng:8080}
     volumes:
-      - ${ON_DATA_DIR:-/home/user/open-notebook-data}/notebook_data:/app/data
+      - ${ON_DATA_DIR:?Nastavte ON_DATA_DIR v .env}/notebook_data:/app/data
     depends_on:
       - surrealdb
       - vllm-qwen
