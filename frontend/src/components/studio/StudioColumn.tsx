@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
-import { Eye, FileText, GalleryVerticalEnd, MoreVertical, Network, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
+import { Eye, FileText, GalleryVerticalEnd, ListChecks, MoreVertical, Network, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
 import type { NoteResponse, SourceListResponse } from '@/lib/types/api'
 import type { ContextMode } from '@/lib/types/notebook-context'
 import { Button } from '@/components/ui/button'
@@ -23,14 +23,17 @@ import { noteStudioKind, noteStudioSources, studioKindLabel, type StudioKind } f
 import { getDateLocale } from '@/lib/utils/date-locale'
 import { cn } from '@/lib/utils'
 import { StudioPanel } from './StudioPanel'
-import { StudioViewerDialog } from './StudioViewerDialog'
+import { StudioOutputView } from './StudioOutputView'
+import { useStudioViewStore } from '@/lib/stores/studio-view-store'
 import { StudioJobRow } from './StudioJobRow'
 import { useStudioJobsStore } from '@/lib/stores/studio-jobs-store'
 
 const KIND_ICONS: Record<StudioKind, { icon: LucideIcon; color: string }> = {
+  report: { icon: FileText, color: 'text-teal' },
   summary_brief: { icon: FileText, color: 'text-teal' },
   summary_detailed: { icon: FileText, color: 'text-teal' },
   flashcards: { icon: GalleryVerticalEnd, color: 'text-gold' },
+  quiz: { icon: ListChecks, color: 'text-type-video' },
   mindmap: { icon: Network, color: 'text-sage' },
 }
 
@@ -51,7 +54,9 @@ interface StudioColumnProps {
 export function StudioColumn({ notebookId, sources, sourceSelections, outputs, isLoading }: StudioColumnProps) {
   const { t, language } = useTranslation()
   const { notesCollapsed, toggleNotes } = useNotebookColumnsStore()
-  const [viewed, setViewed] = useState<NoteResponse | undefined>()
+  const { viewed: viewedRef, open: openOutput, close: closeOutput } = useStudioViewStore()
+  const viewed = viewedRef?.notebookId === notebookId ? outputs.find((note) => note.id === viewedRef.noteId) : undefined
+  const setViewed = (note?: NoteResponse) => (note ? openOutput(notebookId, note.id) : closeOutput())
   const [toDelete, setToDelete] = useState<string | null>(null)
   const deleteNote = useDeleteNote()
   const allJobs = useStudioJobsStore((state) => state.jobs)
@@ -64,6 +69,7 @@ export function StudioColumn({ notebookId, sources, sourceSelections, outputs, i
     if (!toDelete) return
     try {
       await deleteNote.mutateAsync(toDelete)
+      if (viewed?.id === toDelete) closeOutput()
       setToDelete(null)
     } catch (error) {
       console.error('Failed to delete Studio output:', error)
@@ -84,6 +90,10 @@ export function StudioColumn({ notebookId, sources, sourceSelections, outputs, i
             </div>
           </CardHeader>
           <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
+            {viewed ? (
+              <StudioOutputView note={viewed} onClose={() => setViewed(undefined)} onDelete={setToDelete} />
+            ) : (
+            <>
             <div className="flex-shrink-0">
               <StudioPanel notebookId={notebookId} sources={sources ?? []} sourceSelections={sourceSelections} />
             </div>
@@ -163,11 +173,12 @@ export function StudioColumn({ notebookId, sources, sourceSelections, outputs, i
                 </ul>
               )}
             </div>
+            </>
+            )}
           </CardContent>
         </Card>
       </CollapsibleColumn>
 
-      <StudioViewerDialog note={viewed} open={!!viewed} onOpenChange={(open) => !open && setViewed(undefined)} />
 
       <ConfirmDialog
         open={!!toDelete}

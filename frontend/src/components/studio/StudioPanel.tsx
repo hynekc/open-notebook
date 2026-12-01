@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { FileText, GalleryVerticalEnd, Image as ImageIcon, Mic, Network, Presentation, type LucideIcon } from 'lucide-react'
+import { FileText, GalleryVerticalEnd, Image as ImageIcon, ListChecks, Mic, Network, Presentation, type LucideIcon } from 'lucide-react'
 import type { SourceListResponse } from '@/lib/types/api'
 import type { ContextMode } from '@/lib/types/notebook-context'
 import { useNotebookAccess } from '@/lib/hooks/use-sharing'
@@ -23,18 +23,17 @@ export function StudioPanel({ notebookId, sources, sourceSelections }: StudioPan
   const [tile, setTile] = useState<StudioTile | null>(null)
   const canEdit = !access || access.role !== 'ctenar'
 
-  const { sourceIds, sourceCount } = useMemo(() => {
-    const included = sources.filter((source) => sourceSelections[source.id] !== 'off')
-    return {
-      // All included = let the server take every source
-      sourceIds: included.length === sources.length ? undefined : included.map((source) => source.id),
-      sourceCount: included.length,
-    }
-  }, [sources, sourceSelections])
+  // The dialog preselects the sources included in the chat
+  const defaultSourceIds = useMemo(
+    () => sources.filter((source) => sourceSelections[source.id] !== 'off').map((source) => source.id),
+    [sources, sourceSelections]
+  )
+  const sourceCount = sources.length
 
   const ready: { id: StudioTile; icon: LucideIcon; label: string }[] = [
-    { id: 'summary', icon: FileText, label: t('studio.tileSummary') },
+    { id: 'report', icon: FileText, label: t('studio.tileReports') },
     { id: 'flashcards', icon: GalleryVerticalEnd, label: t('studio.kindFlashcards') },
+    { id: 'quiz', icon: ListChecks, label: t('studio.kindQuiz') },
     { id: 'mindmap', icon: Network, label: t('studio.kindMindmap') },
   ]
   const planned: { icon: LucideIcon; label: string }[] = [
@@ -76,12 +75,14 @@ export function StudioPanel({ notebookId, sources, sourceSelections }: StudioPan
           </div>
         ))}
       </div>
+      {/* Remount per tile so every opening starts from the defaults */}
       <StudioGenerateDialog
+        key={tile ?? 'closed'}
         tile={tile}
         onClose={() => setTile(null)}
         notebookId={notebookId}
-        sourceIds={sourceIds}
-        sourceCount={sourceCount}
+        sources={sources}
+        defaultSourceIds={defaultSourceIds}
       />
     </>
   )

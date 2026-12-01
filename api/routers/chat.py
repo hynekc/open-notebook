@@ -14,6 +14,7 @@ from api.routers._chat_shared import (
     extract_chat_messages,
     get_session_or_404,
 )
+from api.routers.notebook_chat_config import chat_style, load_chat_config
 from open_notebook.database.repository import ensure_record_id, repo_query
 from open_notebook.domain.notebook import ChatSession, Notebook
 from open_notebook.exceptions import (
@@ -349,6 +350,12 @@ async def execute_chat(request: ExecuteChatRequest):
         state_values["context"] = request.context
         state_values["notebook"] = notebook
         state_values["model_override"] = model_override
+        # Role and answer length configured for the notebook
+        state_values["chat_style"] = (
+            chat_style(await load_chat_config(str(notebook.id)))
+            if notebook and notebook.id
+            else None
+        )
 
         # Add user message to state
         from langchain_core.messages import HumanMessage

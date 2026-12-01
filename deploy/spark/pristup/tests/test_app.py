@@ -231,6 +231,15 @@ class FalesneApi:
                 Route("/api/notebooks/{id}/guide", pruvodce, methods=["GET", "POST"]),
                 Route("/api/notebooks/{id}/studio", studio, methods=["POST"]),
                 Route(
+                    "/api/notebooks/{id}/studio/report-suggestions",
+                    modely,
+                    methods=["POST"],
+                ),
+                Route(
+                    "/api/notebooks/{id}/chat-config", modely, methods=["GET", "PUT"]
+                ),
+                Route("/api/notes/{id}/export", poznamka, methods=["GET"]),
+                Route(
                     "/api/notebooks/{nb}/sources/{src}",
                     clen,
                     methods=["POST", "DELETE"],
@@ -947,4 +956,35 @@ def test_studio_generuje_editor_a_vystup_patri_autorovi(prostredi):
             "/api/notes/generate/progress/studio-petr-1", headers=jako(JANA)
         ).status_code
         == 404
+    )
+
+
+def test_pomocne_cesty_studia_a_konfigurace_chatu(prostredi):
+    _, tc = prostredi
+    prihlas_vsechny(tc)
+    nb = tc.post("/api/notebooks", json={"name": "Janin"}, headers=jako(JANA)).json()[
+        "id"
+    ]
+    navrhy = f"/api/notebooks/{nb}/studio/report-suggestions"
+    konfigurace = f"/api/notebooks/{nb}/chat-config"
+    # cizí sešit: nic
+    assert tc.post(navrhy, json={}, headers=jako(PETR)).status_code == 404
+    assert tc.get(konfigurace, headers=jako(PETR)).status_code == 404
+    sdilej(tc, JANA, nb, [{"komu": PETR, "role": "ctenar"}])
+    # čtenář konfiguraci vidí, ale nemění ji a negeneruje návrhy
+    assert tc.get(konfigurace, headers=jako(PETR)).status_code == 200
+    assert tc.put(konfigurace, json={}, headers=jako(PETR)).status_code == 403
+    assert tc.post(navrhy, json={}, headers=jako(PETR)).status_code == 403
+    sdilej(tc, JANA, nb, [{"komu": PETR, "role": "editor"}])
+    assert tc.put(konfigurace, json={}, headers=jako(PETR)).status_code == 200
+    assert tc.post(navrhy, json={}, headers=jako(PETR)).status_code == 200
+    # stažení výstupu: jako čtení poznámky
+    poznamka = tc.post(
+        f"/api/notebooks/{nb}/studio", json={"kind": "quiz"}, headers=jako(JANA)
+    ).json()["id"]
+    assert (
+        tc.get(f"/api/notes/{poznamka}/export", headers=jako(PETR)).status_code == 200
+    )
+    assert (
+        tc.get(f"/api/notes/{poznamka}/export", headers=jako(HYNEK)).status_code == 404
     )

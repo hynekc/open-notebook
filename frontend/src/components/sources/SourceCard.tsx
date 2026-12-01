@@ -22,7 +22,8 @@ import {
   CheckCircle,
   AlertTriangle,
   Loader2,
-  Unlink
+  Unlink,
+  Pencil
 } from 'lucide-react'
 import { useSourceStatus } from '@/lib/hooks/use-sources'
 import { useTranslation } from '@/lib/hooks/use-translation'
@@ -43,6 +44,9 @@ interface SourceCardProps {
   showRemoveFromNotebook?: boolean
   contextMode?: ContextMode
   onContextModeChange?: (mode: ContextMode) => void
+  /** One-line row (like NotebookLM); processing and failed sources keep the card */
+  compact?: boolean
+  onRename?: (sourceId: string) => void
 }
 
 const SOURCE_TYPE_ICONS = {
@@ -118,7 +122,9 @@ function SourceCardImpl({
   className,
   showRemoveFromNotebook = false,
   contextMode,
-  onContextModeChange
+  onContextModeChange,
+  compact = false,
+  onRename,
 }: SourceCardProps) {
   const { t } = useTranslation()
   const statusConfigMap = getStatusConfig(t)
@@ -239,6 +245,123 @@ function SourceCardImpl({
   const isFailed: boolean = currentStatus === 'failed'
   const isCompleted: boolean = currentStatus === 'completed'
 
+  const actionsMenu = (triggerClassName: string) => (
+    <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className={cn(triggerClassName, 'h-7 w-7 p-0 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity')}
+                  onClick={(e) => e.stopPropagation()}
+                  aria-label={t('common.actions')}
+                >
+                  <MoreVertical className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              {showRemoveFromNotebook && (
+                <>
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleRemoveFromNotebook()
+                    }}
+                    disabled={!onRemoveFromNotebook}
+                  >
+                    <Unlink className="h-4 w-4 mr-2" />
+                    {t('sources.removeFromNotebook')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+
+              {isFailed && (
+                <>
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleRetry()
+                    }}
+                    disabled={!onRetry}
+                  >
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    {t('sources.retryProcessing')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+
+              {sourceType === 'link' && isCompleted && onRefreshContent && (
+                <>
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      handleRefreshContent()
+                    }}
+                  >
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    {t('sources.refreshContent')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+
+              {onRename && (
+                <>
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onRename(source.id)
+                    }}
+                  >
+                    <Pencil className="h-4 w-4 mr-2" />
+                    {t('sources.rename')}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                </>
+              )}
+
+              <DropdownMenuItem
+                onClick={(e) => {
+                  e.stopPropagation()
+                  handleDelete()
+                }}
+                disabled={!onDelete}
+                className="text-destructive focus:text-destructive"
+              >
+                <Trash2 className="h-4 w-4 mr-2" />
+                {t('sources.deleteSource')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+  )
+
+  if (compact && isCompleted) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={handleCardClick}
+        onKeyDown={(event) => {
+          // Only the row itself: Enter on its buttons must not open the source
+          if (event.key === 'Enter' && event.target === event.currentTarget) handleCardClick()
+        }}
+        className={cn('group flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-accent/50', className)}
+      >
+        <SourceTypeIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+        <span className="min-w-0 flex-1 truncate text-sm" title={title}>
+          {title}
+        </span>
+        {actionsMenu('')}
+        {onContextModeChange && contextMode && (
+          <span onClick={(event) => event.stopPropagation()}>
+            <ContextToggle mode={contextMode} hasInsights={source.insights_count > 0} onChange={onContextModeChange} />
+          </span>
+        )}
+      </div>
+    )
+  }
+
   return (
     <Card
       className={cn(
@@ -336,79 +459,7 @@ function SourceCardImpl({
             )}
 
             {/* Actions dropdown — ⋮ pinned to the card's top-right */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="absolute top-1.5 right-1.5 h-7 w-7 p-0 text-muted-foreground opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
-                  onClick={(e) => e.stopPropagation()}
-                  aria-label={t('common.actions')}
-                >
-                  <MoreVertical className="h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-48">
-              {showRemoveFromNotebook && (
-                <>
-                  <DropdownMenuItem
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleRemoveFromNotebook()
-                    }}
-                    disabled={!onRemoveFromNotebook}
-                  >
-                    <Unlink className="h-4 w-4 mr-2" />
-                    {t('sources.removeFromNotebook')}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                </>
-              )}
-
-              {isFailed && (
-                <>
-                  <DropdownMenuItem
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleRetry()
-                    }}
-                    disabled={!onRetry}
-                  >
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    {t('sources.retryProcessing')}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                </>
-              )}
-
-              {sourceType === 'link' && isCompleted && onRefreshContent && (
-                <>
-                  <DropdownMenuItem
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      handleRefreshContent()
-                    }}
-                  >
-                    <RefreshCw className="h-4 w-4 mr-2" />
-                    {t('sources.refreshContent')}
-                  </DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                </>
-              )}
-
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation()
-                  handleDelete()
-                }}
-                disabled={!onDelete}
-                className="text-destructive focus:text-destructive"
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                {t('sources.deleteSource')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            {actionsMenu('absolute top-1.5 right-1.5')}
           </div>
         </div>
         {/* Prominent retry action surfaced directly on failed cards so it's
@@ -491,7 +542,9 @@ function areEqual(prev: SourceCardProps, next: SourceCardProps): boolean {
     topicsEqual(p.topics, n.topics) &&
     prev.contextMode === next.contextMode &&
     prev.showRemoveFromNotebook === next.showRemoveFromNotebook &&
-    prev.className === next.className
+    prev.className === next.className &&
+    prev.compact === next.compact &&
+    !!prev.onRename === !!next.onRename
   )
 }
 

@@ -15,8 +15,8 @@ vi.mock('@/lib/hooks/use-sharing', () => ({
   useNotebookAccess: () => (access.role ? { role: access.role } : undefined),
 }))
 vi.mock('./StudioGenerateDialog', () => ({
-  StudioGenerateDialog: ({ tile, sourceIds, sourceCount }: { tile: string | null; sourceIds?: string[]; sourceCount: number }) =>
-    tile ? <div data-testid="dialog">{`${tile}|${JSON.stringify(sourceIds ?? null)}|${sourceCount}`}</div> : null,
+  StudioGenerateDialog: ({ tile, defaultSourceIds }: { tile: string | null; defaultSourceIds: string[] }) =>
+    tile ? <div data-testid="dialog">{`${tile}|${JSON.stringify(defaultSourceIds)}`}</div> : null,
 }))
 
 const CONTENT = [
@@ -90,16 +90,20 @@ describe('StudioPanel', () => {
       <StudioPanel notebookId="notebook:1" sources={sources} sourceSelections={{ 'source:a': 'full', 'source:b': 'off' }} />
     )
     fireEvent.click(screen.getByRole('button', { name: /studio.kindFlashcards/ }))
-    expect(screen.getByTestId('dialog')).toHaveTextContent('flashcards|["source:a"]|1')
+    expect(screen.getByTestId('dialog')).toHaveTextContent('flashcards|["source:a"]')
   })
 
-  it('sends no list when all sources are included and blocks readers', () => {
+  it('preselects every included source, offers the quiz and blocks readers', () => {
     const { unmount } = render(
       <StudioPanel notebookId="notebook:1" sources={sources} sourceSelections={{ 'source:a': 'full', 'source:b': 'insights' }} />
     )
-    fireEvent.click(screen.getByRole('button', { name: /studio.tileSummary/ }))
-    expect(screen.getByTestId('dialog')).toHaveTextContent('summary|null|2')
+    fireEvent.click(screen.getByRole('button', { name: /studio.tileReports/ }))
+    expect(screen.getByTestId('dialog')).toHaveTextContent('report|["source:a","source:b"]')
     unmount()
+    const second = render(<StudioPanel notebookId="notebook:1" sources={sources} sourceSelections={{}} />)
+    fireEvent.click(screen.getByRole('button', { name: /studio.kindQuiz/ }))
+    expect(screen.getByTestId('dialog')).toHaveTextContent('quiz|["source:a","source:b"]')
+    second.unmount()
     access.role = 'ctenar'
     render(<StudioPanel notebookId="notebook:1" sources={sources} sourceSelections={{}} />)
     expect(screen.getByRole('button', { name: /studio.kindMindmap/ })).toBeDisabled()

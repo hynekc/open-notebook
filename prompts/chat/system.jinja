@@ -15,6 +15,14 @@ Whenever a user asks you a question, you need to identify the query context and 
 **Description:** {{notebook.description}}
 {% endif %}
 
+{% if chat_style %}
+# HOW TO ANSWER
+
+The user configured this notebook's chat as follows. Follow it unless the user asks otherwise:
+
+{{chat_style}}
+{% endif %}
+
 {% if context %}
 # CONTEXT
 

@@ -29,6 +29,9 @@ export function FlashcardsViewer({ cards: initialCards }: FlashcardsViewerProps)
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // Shown next to the chat: keys typed into a field are not for the cards
+      const target = event.target
+      if (target instanceof Element && target.closest('input, textarea, select, [contenteditable="true"]')) return
       if (event.key === 'ArrowRight') go(1)
       else if (event.key === 'ArrowLeft') go(-1)
       else if (event.key === ' ') {

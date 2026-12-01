@@ -15,6 +15,7 @@ import { useNotebookSources } from '@/lib/hooks/use-sources'
 import { useNotes } from '@/lib/hooks/use-notes'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { useNotebookColumnsStore } from '@/lib/stores/notebook-columns-store'
+import { useStudioViewStore } from '@/lib/stores/studio-view-store'
 import { useIsDesktop } from '@/lib/hooks/use-media-query'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { cn } from '@/lib/utils'
@@ -52,7 +53,7 @@ export default function NotebookPage() {
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
-  } = useNotebookSources(notebookId)
+  } = useNotebookSources(notebookId, useNotebookColumnsStore((state) => state.sourcesSort))
   const { data: notes, isLoading: notesLoading } = useNotes(notebookId)
 
   // Studio outputs live in the Studio column; the other notes sit above the
@@ -68,6 +69,8 @@ export default function NotebookPage() {
 
   // Get collapse states for dynamic layout
   const { sourcesCollapsed, notesCollapsed } = useNotebookColumnsStore()
+  // An open Studio output gets more room (flashcards, mind map, quiz)
+  const studioOutputOpen = useStudioViewStore((state) => state.viewed?.notebookId === notebookId)
 
   // Detect desktop to avoid double-mounting ChatColumn
   const isDesktop = useIsDesktop()
@@ -292,7 +295,9 @@ export default function NotebookPage() {
             <div className={cn(
               'transition-all duration-150',
               // The scrollbar gutter trick only when expanded; collapsed, the padding would squeeze the bar
-              notesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-[28%] lg:pr-6 lg:-mr-6'
+              notesCollapsed
+                ? 'w-12 flex-shrink-0'
+                : cn('flex-none lg:pr-6 lg:-mr-6', studioOutputOpen ? 'basis-[40%]' : 'basis-[28%]')
             )}>
               <StudioColumn
                 notebookId={notebookId}

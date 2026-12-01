@@ -44,6 +44,7 @@ from api.routers import (
     insights,
     languages,
     models,
+    notebook_chat_config,
     notebook_guide,
     notebooks,
     notes,
@@ -489,6 +490,7 @@ app.include_router(languages.router, prefix="/api", tags=["languages"])
 app.include_router(web_search.router, prefix="/api", tags=["web-search"])
 app.include_router(notebook_guide.router, prefix="/api", tags=["notebooks"])
 app.include_router(studio.router, prefix="/api", tags=["studio"])
+app.include_router(notebook_chat_config.router, prefix="/api", tags=["chat"])
 
 
 @app.get("/")

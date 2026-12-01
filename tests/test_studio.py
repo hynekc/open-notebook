@@ -111,6 +111,7 @@ def test_flashcards_note_has_readable_text_and_data(client, mocks):
 
 
 def test_summary_with_focus_gets_title(client, mocks):
+    # Starší klient posílá shrnutí jako druh – uloží se jako zpráva se šablonou
     mocks.ask.return_value = "Shrnutí **Rožmberku**."
     mocks.graph.ainvoke = AsyncMock(return_value={"output": "Rybníky v kostce"})
     response = client.post(
@@ -118,11 +119,185 @@ def test_summary_with_focus_gets_title(client, mocks):
         json={"kind": "summary_brief", "focus": "historie"},
     )
     assert response.status_code == 200
-    assert response.json()["title"] == "Rybníky v kostce"
-    assert response.json()["content"].startswith(
-        "<!-- open-notebook-studio:summary_brief sources=1 -->"
-    )
+    body = response.json()
+    assert body["title"] == "Rybníky v kostce"
+    assert body["content"].startswith("<!-- open-notebook-studio:report sources=1 -->")
+    assert body["studio_kind"] == "report"
+    data = _data(body["content"])
+    assert data["meta"]["template"] == "summary_brief"
+    assert data["meta"]["focus"] == "historie"
     assert mocks.ask.call_args.args[1].endswith("Focus on: historie")
+
+
+def _data(content: str) -> dict:
+    match = re.search(r"```json open-notebook-studio\n(.*)\n```", content, re.S)
+    assert match
+    return json.loads(match.group(1))
+
+
+def test_report_title_from_heading_language_and_sources(client, mocks):
+    mocks.ask.return_value = "# Rybníky jižních Čech\n\n## Úvod\nText."
+    response = client.post(
+        "/api/notebooks/notebook:1/studio",
+        json={
+            "kind": "report",
+            "template": "study_guide",
+            "language": "en-US",
+            "source_ids": ["source:a"],
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == "Rybníky jižních Čech"
+    assert "## Úvod" in body["content"] and "# Rybníky" not in body["content"]
+    task = mocks.ask.call_args.args[1]
+    assert "study guide" in task and "Write in English" in task
+    meta = _data(body["content"])["meta"]
+    assert meta["sources"] == [{"id": "source:a", "title": "Rybníky"}]
+    assert meta["language"] == "en-US"
+
+
+def test_custom_report_needs_instructions(client, mocks):
+    mocks.ask.return_value = "# X\n\nText"
+    assert (
+        client.post(
+            "/api/notebooks/notebook:1/studio",
+            json={"kind": "report", "template": "custom"},
+        ).status_code
+        == 400
+    )
+    response = client.post(
+        "/api/notebooks/notebook:1/studio",
+        json={
+            "kind": "report",
+            "template": "suggested",
+            "template_title": "Bezpečnostní analýza",
+            "instructions": "Popiš rizika.",
+        },
+    )
+    assert response.status_code == 200
+    assert "Popiš rizika." in mocks.ask.call_args.args[1]
+    assert _data(response.json()["content"])["meta"]["template_title"] == (
+        "Bezpečnostní analýza"
+    )
+
+
+def test_quiz_with_difficulty(client, mocks):
+    mocks.ask.return_value = json.dumps(
+        {
+            "title": "Kvíz o rybnících",
+            "questions": [
+                {
+                    "question": "Největší rybník?",
+                    "options": ["Svět", "Rožmberk", "Bezdrev", "Máchovo jezero"],
+                    "answer": "B",
+                    "hint": "Jižní Čechy",
+                    "explanation": "Rožmberk má 489 ha.",
+                },
+                {"question": "Bez možností", "options": [], "answer": 0},
+            ],
+        },
+        ensure_ascii=False,
+    )
+    response = client.post(
+        "/api/notebooks/notebook:1/studio",
+        json={"kind": "quiz", "count": 5, "difficulty": "hard"},
+    )
+    assert response.status_code == 200
+    data = _data(response.json()["content"])
+    assert len(data["questions"]) == 1
+    assert data["questions"][0]["answer"] == 1
+    assert data["meta"]["difficulty"] == "hard" and data["meta"]["count"] == 5
+    assert "- B) Rožmberk ✓" in response.json()["content"]
+    assert "5 questions of hard" in mocks.ask.call_args.args[1]
+
+
+def test_parse_quiz_answer_forms():
+    from api.routers.studio import parse_quiz
+
+    def quiz(answer):
+        return json.dumps(
+            {
+                "questions": [
+                    {"question": "Q", "options": ["a", "b", "c"], "answer": answer}
+                ]
+            }
+        )
+
+    assert parse_quiz(quiz(2))["questions"][0]["answer"] == 2
+    assert parse_quiz(quiz("c"))["questions"][0]["answer"] == 2
+    with pytest.raises(ValueError):
+        parse_quiz(quiz(7))
+
+
+def test_report_suggestions_are_cached(client, mocks):
+    from api.routers import studio
+
+    studio._suggestions.clear()
+    mocks.ask.return_value = json.dumps(
+        {
+            "suggestions": [
+                {
+                    "title": "Rizika",
+                    "description": "Co hrozí.",
+                    "instructions": "Popiš.",
+                },
+                {"title": "", "instructions": "x"},
+            ]
+        }
+    )
+    for _ in range(2):
+        response = client.post(
+            "/api/notebooks/notebook:1/studio/report-suggestions",
+            json={"language": "cs-CZ"},
+        )
+        assert response.status_code == 200
+    assert response.json()["suggestions"] == [
+        {"title": "Rizika", "description": "Co hrozí.", "instructions": "Popiš."}
+    ]
+    assert mocks.ask.await_count == 1
+    assert "in Czech" in mocks.ask.call_args.args[1]
+
+
+def test_estimate(client, monkeypatch):
+    from api.routers import studio
+
+    monkeypatch.setenv("OPEN_NOTEBOOK_STUDIO_MAX_CHARS", "10000")
+    monkeypatch.setattr(
+        studio,
+        "_source_lengths",
+        AsyncMock(return_value={"source:a": 4000, "source:b": 50000}),
+    )
+    body = client.post(
+        "/api/notebooks/notebook:1/studio/estimate", json={"source_ids": ["source:a"]}
+    ).json()
+    assert body == {
+        "source_count": 1,
+        "source_chars": 4000,
+        "input_chars": 4000,
+        "seconds": round(4000 / 2500) + 25,
+    }
+    body = client.post("/api/notebooks/notebook:1/studio/estimate", json={}).json()
+    assert body["input_chars"] == 10000 and body["source_count"] == 2
+
+
+def test_export_note(client):
+    note = SimpleNamespace(
+        title="Kartičky: rybníky",
+        content=(
+            "<!-- open-notebook-studio:flashcards sources=1 -->\n\n- **Q** — A\n\n"
+            '```json open-notebook-studio\n{"cards": []}\n```\n'
+        ),
+    )
+    with patch("api.routers.studio.Note.get", AsyncMock(return_value=note)):
+        md = client.get("/api/notes/note:1/export", params={"format": "md"})
+        docx = client.get("/api/notes/note:1/export")
+    assert md.text == "# Kartičky: rybníky\n\n- **Q** — A\n"
+    assert "Karti%C4%8Dky%20rybn%C3%ADky.md" in md.headers["content-disposition"]
+    assert docx.content[:2] == b"PK"
+    assert docx.headers["content-type"].startswith(
+        "application/vnd.openxmlformats-officedocument"
+    )
 
 
 def test_unusable_reply_is_502_and_unknown_kind_422(client, mocks):

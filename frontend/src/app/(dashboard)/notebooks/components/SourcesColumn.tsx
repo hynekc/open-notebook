@@ -10,13 +10,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Plus, FileText, Link2, ChevronDown, Loader2, ListChecks, Search } from 'lucide-react'
+import { Plus, FileText, Link2, ChevronDown, Loader2, ListChecks, Search, ArrowUpDown, Check } from 'lucide-react'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { AddSourceDialog } from '@/components/sources/AddSourceDialog'
 import { AddExistingSourceDialog } from '@/components/sources/AddExistingSourceDialog'
 import { SourceCard } from '@/components/sources/SourceCard'
-import { useDeleteSource, useRetrySource, useRemoveSourceFromNotebook } from '@/lib/hooks/use-sources'
+import { useDeleteSource, useRetrySource, useRemoveSourceFromNotebook, useUpdateSource } from '@/lib/hooks/use-sources'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import type { SourcesSort } from '@/lib/stores/notebook-columns-store'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { useModalManager } from '@/lib/hooks/use-modal-manager'
 import { ContextMode } from '../[id]/page'
@@ -72,6 +75,9 @@ export function SourcesColumn({
   const deleteSource = useDeleteSource()
   const retrySource = useRetrySource()
   const removeFromNotebook = useRemoveSourceFromNotebook()
+  const updateSource = useUpdateSource()
+  const [renaming, setRenaming] = useState<{ id: string; title: string } | null>(null)
+  const { sourcesSort, setSourcesSort } = useNotebookColumnsStore()
 
   // Collapsible column state
   const { sourcesCollapsed, toggleSources } = useNotebookColumnsStore()
@@ -151,6 +157,28 @@ export function SourcesColumn({
     }
   }
 
+  const handleRename = (sourceId: string) => {
+    const source = sources?.find((item) => item.id === sourceId)
+    setRenaming({ id: sourceId, title: source?.title ?? '' })
+  }
+
+  const handleRenameConfirm = async () => {
+    if (!renaming || !renaming.title.trim()) return
+    try {
+      await updateSource.mutateAsync({ id: renaming.id, data: { title: renaming.title.trim() } })
+      setRenaming(null)
+      onRefresh?.()
+    } catch (error) {
+      console.error('Failed to rename source:', error)
+    }
+  }
+
+  const sortOptions: { id: SourcesSort; label: string }[] = [
+    { id: 'updated', label: t('sources.sortRecent') },
+    { id: 'title', label: t('sources.sortTitle') },
+    { id: 'type', label: t('sources.sortType') },
+  ]
+
   const handleSourceClick = (sourceId: string) => {
     openModal('source', sourceId)
   }
@@ -192,6 +220,21 @@ export function SourcesColumn({
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="sm" className="text-muted-foreground" title={t('sources.sortBy')} aria-label={t('sources.sortBy')}>
+                      <ArrowUpDown className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    {sortOptions.map((option) => (
+                      <DropdownMenuItem key={option.id} onClick={() => setSourcesSort(option.id)}>
+                        <Check className={option.id === sourcesSort ? 'h-4 w-4 mr-2' : 'h-4 w-4 mr-2 invisible'} />
+                        {option.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
                   <DropdownMenuTrigger asChild>
                     <Button size="sm" className="shrink-0 whitespace-nowrap">
@@ -235,9 +278,11 @@ export function SourcesColumn({
                 description={t('sources.createFirstSource')}
               />
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-0.5">
                 {sources.map((source) => (
                   <SourceCard
+                    compact
+                    onRename={handleRename}
                     key={source.id}
                     source={source}
                     onClick={handleSourceClick}
@@ -281,6 +326,36 @@ export function SourcesColumn({
         notebookId={notebookId}
         onSuccess={onRefresh}
       />
+
+      <Dialog open={!!renaming} onOpenChange={(open) => !open && setRenaming(null)}>
+        <DialogContent className="sm:max-w-[440px]">
+          <DialogHeader>
+            <DialogTitle>{t('sources.rename')}</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              void handleRenameConfirm()
+            }}
+          >
+            <Input
+              value={renaming?.title ?? ''}
+              onChange={(event) => setRenaming((current) => (current ? { ...current, title: event.target.value } : current))}
+              aria-label={t('sources.rename')}
+              maxLength={300}
+              autoFocus
+            />
+            <DialogFooter className="mt-4">
+              <Button type="button" variant="outline" onClick={() => setRenaming(null)}>
+                {t('common.cancel')}
+              </Button>
+              <Button type="submit" disabled={!renaming?.title.trim() || updateSource.isPending}>
+                {t('common.save')}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={deleteDialogOpen}

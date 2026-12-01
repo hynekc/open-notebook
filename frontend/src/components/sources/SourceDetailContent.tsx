@@ -16,6 +16,7 @@ import { ContentUnavailable } from '@/components/common/ContentUnavailable'
 import { getApiErrorMessage, isNotFoundError } from '@/lib/utils/error-handler'
 import { InlineEdit } from '@/components/common/InlineEdit'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Label } from '@/components/ui/label'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -55,6 +56,7 @@ import {
   MoreVertical,
   Trash2,
   Sparkles,
+  Loader2,
   Plus,
   Lightbulb,
   Database,
@@ -85,6 +87,62 @@ const safeExternalHref = (url: string | null | undefined): string | null => {
   } catch {
     return null
   }
+}
+
+/**
+ * "Source guide" (like NotebookLM): the source's summary on top of its content,
+ * taken from its insights; without one, it can be created in one click.
+ */
+function SourceGuide({
+  insights,
+  loading,
+  creating,
+  canCreate,
+  onCreate,
+}: {
+  insights: SourceInsightResponse[]
+  loading: boolean
+  creating: boolean
+  canCreate: boolean
+  onCreate: () => void
+}) {
+  const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+  const guide =
+    insights.find((insight) => /summar|shrnut|souhrn|přehled/i.test(insight.insight_type)) ?? insights[0]
+  if (loading && !guide) return null
+  // Short summaries are shown whole, without "Show more"
+  const long = (guide?.content.length ?? 0) > 600
+  return (
+    <section className="mb-4 rounded-md border border-teal/30 bg-teal-tint/50 p-3" aria-label={t('sources.guideTitle')}>
+      <h3 className="mb-1 flex items-center gap-2 text-sm font-medium">
+        <Sparkles className="h-4 w-4 text-teal" />
+        {t('sources.guideTitle')}
+      </h3>
+      {guide ? (
+        <>
+          <div className={cn('text-sm', long && !expanded && 'max-h-40 overflow-hidden')}>
+            <MarkdownRenderer>{guide.content}</MarkdownRenderer>
+          </div>
+          {long && (
+            <Button variant="link" size="sm" className="h-auto px-0" onClick={() => setExpanded((value) => !value)}>
+              {expanded ? t('sources.guideLess') : t('sources.guideMore')}
+            </Button>
+          )}
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <span>{t('sources.guideEmpty')}</span>
+          {canCreate && (
+            <Button size="sm" variant="outline" onClick={onCreate} disabled={creating}>
+              {creating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+              {t('sources.guideCreate')}
+            </Button>
+          )}
+        </div>
+      )}
+    </section>
+  )
 }
 
 export function SourceDetailContent(props: SourceDetailContentProps) {
@@ -161,8 +219,8 @@ function SourceDetailContentInner({
 
   useEffect(() => () => insightPollingRef.current?.abort(), [])
 
-  const createInsight = async () => {
-    if (!selectedTransformation) {
+  const createInsight = async (transformationId: string = selectedTransformation) => {
+    if (!transformationId) {
       toast.error(t('sources.selectTransformation'))
       return
     }
@@ -174,7 +232,7 @@ function SourceDetailContentInner({
     try {
       setCreatingInsight(true)
       const response = await insightsApi.create(sourceId, {
-        transformation_id: selectedTransformation
+        transformation_id: transformationId
       })
       if (controller.signal.aborted) return
 
@@ -531,6 +589,19 @@ function SourceDetailContentInner({
 
       {/* Tabs Content */}
       <div className="flex-1 overflow-y-auto">
+        <SourceGuide
+          insights={insights}
+          loading={loadingInsights}
+          creating={creatingInsight}
+          canCreate={transformations.length > 0}
+          onCreate={() => {
+            // A summary-like transformation, if there is one
+            const pick =
+              transformations.find((item) => /summar|shrnut|souhrn|přehled/i.test(`${item.name} ${item.title}`)) ??
+              transformations[0]
+            if (pick) void createInsight(pick.id)
+          }}
+        />
         <Tabs defaultValue="content" className="w-full">
           <TabsList className="w-full sticky top-0 z-10 bg-card">
             <TabsTrigger value="content">{t('sources.content')}</TabsTrigger>
@@ -629,7 +700,7 @@ function SourceDetailContentInner({
                   </Select>
                   <Button
                     size="sm"
-                    onClick={createInsight}
+                    onClick={() => void createInsight()}
                     disabled={!selectedTransformation || creatingInsight}
                   >
                     {creatingInsight ? (

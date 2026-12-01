@@ -29,18 +29,19 @@ export function useSources(notebookId?: string) {
  * Hook for fetching notebook sources with infinite scroll pagination.
  * Returns flattened sources array and pagination controls.
  */
-export function useNotebookSources(notebookId: string) {
+export function useNotebookSources(notebookId: string, sort: 'updated' | 'title' | 'type' = 'updated') {
   const queryClient = useQueryClient()
 
   const query = useInfiniteQuery({
-    queryKey: QUERY_KEYS.sourcesInfinite(notebookId),
+    // Sort last: invalidating sourcesInfinite(notebookId) still hits every order
+    queryKey: [...QUERY_KEYS.sourcesInfinite(notebookId), sort],
     queryFn: async ({ pageParam = 0 }) => {
       const data = await sourcesApi.list({
         notebook_id: notebookId,
         limit: NOTEBOOK_SOURCES_PAGE_SIZE,
         offset: pageParam,
-        sort_by: 'updated',
-        sort_order: 'desc',
+        sort_by: sort,
+        sort_order: sort === 'updated' ? 'desc' : 'asc',
       })
       return {
         sources: data,

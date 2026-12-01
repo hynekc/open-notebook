@@ -95,6 +95,12 @@ PRAVIDLA: dict[tuple[str, str], str] = {
     ("GET", "/api/notebooks/{notebook_id}/guide"): "sesit_pruvodce_cti",
     ("POST", "/api/notebooks/{notebook_id}/guide"): "sesit_pruvodce_generuj",
     ("POST", "/api/notebooks/{notebook_id}/studio"): "sesit_studio",
+    # Návrhy šablon a odhad doby zaměstnají model nebo čtou zdroje: jen editor
+    ("POST", "/api/notebooks/{notebook_id}/studio/report-suggestions"): "sesit_uprav",
+    ("POST", "/api/notebooks/{notebook_id}/studio/estimate"): "sesit_uprav",
+    # Konfigurace chatu sešitu: číst smí každý, kdo sešit vidí, měnit editor
+    ("GET", "/api/notebooks/{notebook_id}/chat-config"): "sesit_cti",
+    ("PUT", "/api/notebooks/{notebook_id}/chat-config"): "sesit_uprav",
     ("GET", "/api/notebooks/{notebook_id}/delete-preview"): "sesit_vlastnik",
     ("POST", "/api/notebooks/{notebook_id}/sources/{source_id}"): "sesit_pridej_zdroj",
     (
@@ -138,6 +144,7 @@ PRAVIDLA: dict[tuple[str, str], str] = {
     ("POST", "/api/notes/generate"): "poznamka_generuj",
     ("GET", "/api/notes/generate/progress/{progress_id}"): "poznamka_prubeh",
     ("GET", "/api/notes/{note_id}"): "poznamka_cti",
+    ("GET", "/api/notes/{note_id}/export"): "poznamka_cti",
     ("PUT", "/api/notes/{note_id}"): "poznamka_uprav",
     ("DELETE", "/api/notes/{note_id}"): "poznamka_smaz",
     # --- chat sešitu (soukromý pro každého uživatele) ---------------------------

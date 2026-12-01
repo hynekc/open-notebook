@@ -1,9 +1,44 @@
 /**
- * Studio outputs (summaries, flashcards, mind map) are saved as notes. Their
- * content starts with a marker and structured outputs carry their data in a
- * fenced JSON block (see api/routers/studio.py).
+ * Studio outputs (reports, flashcards, quiz, mind map) are saved as notes. Their
+ * content starts with a marker and carries the viewer data and how the output
+ * was made (meta) in a fenced JSON block (see api/routers/studio.py).
+ * summary_brief / summary_detailed are outputs of older versions.
  */
-export type StudioKind = 'summary_brief' | 'summary_detailed' | 'flashcards' | 'mindmap'
+export type StudioKind =
+  | 'report'
+  | 'flashcards'
+  | 'quiz'
+  | 'mindmap'
+  | 'summary_brief'
+  | 'summary_detailed'
+
+export type StudioDifficulty = 'easy' | 'medium' | 'hard'
+
+/** How an output was made: shown by "Show prompt and sources" */
+export interface StudioMeta {
+  template?: string | null
+  template_title?: string | null
+  instructions?: string | null
+  focus?: string | null
+  language?: string | null
+  difficulty?: StudioDifficulty | null
+  count?: number | null
+  sources?: { id: string; title: string }[]
+  feedback?: 'good' | 'bad' | null
+}
+
+export interface QuizQuestion {
+  question: string
+  options: string[]
+  answer: number
+  hint?: string
+  explanation?: string
+}
+
+export interface QuizData {
+  title: string
+  questions: QuizQuestion[]
+}
 
 export interface Flashcard {
   front: string
@@ -27,7 +62,7 @@ export interface MindMapData {
 
 const MARKER = /^<!--\s*open-notebook-studio:([a-z_]+)(?:\s+sources=(\d+))?\s*-->\s*/
 const DATA_BLOCK = /```json open-notebook-studio\n([\s\S]*?)\n```\s*$/
-const KINDS: StudioKind[] = ['summary_brief', 'summary_detailed', 'flashcards', 'mindmap']
+const KINDS: StudioKind[] = ['report', 'flashcards', 'quiz', 'mindmap', 'summary_brief', 'summary_detailed']
 
 export function studioKind(content?: string | null): StudioKind | null {
   const match = content?.match(MARKER)
@@ -77,6 +112,51 @@ export function studioData<T>(content?: string | null): T | null {
   }
 }
 
+/** How the output was made (older outputs have no meta) */
+export function studioMeta(content?: string | null): StudioMeta | null {
+  return studioData<{ meta?: StudioMeta }>(content)?.meta ?? null
+}
+
+/** Content with the meta changed (e.g. feedback); null when it has no data block */
+export function withStudioMeta(content: string, change: Partial<StudioMeta>): string | null {
+  const match = content.match(DATA_BLOCK)
+  if (!match) return null
+  try {
+    const data = JSON.parse(match[1]) as { meta?: StudioMeta }
+    data.meta = { ...(data.meta ?? {}), ...change }
+    return content.replace(DATA_BLOCK, '```json open-notebook-studio\n' + JSON.stringify(data) + '\n```\n')
+  } catch {
+    return null
+  }
+}
+
+function csvCell(value: string): string {
+  return /[",\n;]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value
+}
+
+/** Flashcards or quiz as CSV (front/back), e.g. for importing into Anki */
+export function studioCsv(kind: StudioKind, content?: string | null): string | null {
+  if (kind === 'flashcards') {
+    const cards = studioData<FlashcardsData>(content)?.cards ?? []
+    return cards.map((card) => [card.front, card.back].map(csvCell).join(',')).join('\n') + '\n'
+  }
+  if (kind === 'quiz') {
+    const questions = studioData<QuizData>(content)?.questions ?? []
+    return (
+      questions
+        .map((q) => {
+          const options = q.options.map((option, i) => `${String.fromCharCode(65 + i)}) ${option}`).join('\n')
+          const answer = `${String.fromCharCode(65 + q.answer)}) ${q.options[q.answer] ?? ''}`
+          return [`${q.question}\n${options}`, [answer, q.explanation].filter(Boolean).join('\n')]
+            .map(csvCell)
+            .join(',')
+        })
+        .join('\n') + '\n'
+    )
+  }
+  return null
+}
+
 /** Translated name of a Studio output (literal keys for the unused-key check) */
 export function studioKindLabel(t: (key: string) => string, kind: StudioKind): string {
   switch (kind) {
@@ -86,6 +166,10 @@ export function studioKindLabel(t: (key: string) => string, kind: StudioKind): s
       return t('studio.kindSummaryDetailed')
     case 'flashcards':
       return t('studio.kindFlashcards')
+    case 'quiz':
+      return t('studio.kindQuiz')
+    case 'report':
+      return t('studio.kindReport')
     case 'mindmap':
       return t('studio.kindMindmap')
   }

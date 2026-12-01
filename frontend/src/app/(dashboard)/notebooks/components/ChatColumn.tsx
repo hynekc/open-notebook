@@ -12,6 +12,7 @@ import { useTranslation } from '@/lib/hooks/use-translation'
 import { SourceListResponse } from '@/lib/types/api'
 import { NotebookGuide } from './NotebookGuide'
 import { NoteActions } from './NoteActions'
+import { ChatConfigButton } from './ChatConfigDialog'
 
 interface ChatColumnProps {
   notebookId: string
@@ -112,7 +113,12 @@ export function ChatColumn({ notebookId, contextSelections, sources, sourcesLoad
       loadingSessions={chat.loadingSessions}
       notebookContextStats={contextStats}
       notebookId={notebookId}
-      headerActions={<NoteActions notebookId={notebookId} sources={sources} />}
+      headerActions={
+        <>
+          <NoteActions notebookId={notebookId} sources={sources} />
+          <ChatConfigButton notebookId={notebookId} />
+        </>
+      }
       leading={
         <NotebookGuide
           notebookId={notebookId}

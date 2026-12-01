@@ -1,7 +1,12 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
+export type SourcesSort = 'updated' | 'title' | 'type'
+
 interface NotebookColumnsState {
+  /** Order of the sources list */
+  sourcesSort: SourcesSort
+  setSourcesSort: (sort: SourcesSort) => void
   sourcesCollapsed: boolean
   notesCollapsed: boolean
   toggleSources: () => void
@@ -13,6 +18,8 @@ interface NotebookColumnsState {
 export const useNotebookColumnsStore = create<NotebookColumnsState>()(
   persist(
     (set) => ({
+      sourcesSort: 'updated',
+      setSourcesSort: (sourcesSort) => set({ sourcesSort }),
       sourcesCollapsed: false,
       notesCollapsed: false,
       toggleSources: () => set((state) => ({ sourcesCollapsed: !state.sourcesCollapsed })),

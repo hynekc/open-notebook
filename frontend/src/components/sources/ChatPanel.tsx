@@ -132,9 +132,12 @@ export function ChatPanel({
                 onClick={() => setSessionManagerOpen(true)}
                 // Switching mid-reply would show the old session's messages (#1391)
                 disabled={loadingSessions || isStreaming}
+                aria-label={t('chat.sessions')}
+                title={t('chat.sessions')}
               >
                 <Clock className="h-4 w-4" />
-                <span className="text-xs">{t('chat.sessions')}</span>
+                {/* Narrow chat (wide Studio): the icon alone, the button keeps its name */}
+                <span className="hidden text-xs @md/card-header:inline">{t('chat.sessions')}</span>
               </Button>
               <DialogContent className="sm:max-w-[420px] p-0 overflow-hidden">
                 <DialogTitle className="sr-only">{t('chat.sessionsTitle')}</DialogTitle>
