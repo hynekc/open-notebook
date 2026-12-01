@@ -137,8 +137,106 @@ def _note_generation_max_chars() -> int:
     return value if value > 0 else DEFAULT_NOTE_GENERATION_MAX_CHARS
 
 
-async def _sources_text(notebook: Notebook, source_ids: Optional[List[str]]) -> str:
-    """Full text of the chosen notebook sources, one section per source."""
+SECTION_SEPARATOR = "\n\n---\n\n"
+CUT_MARK = "\n\n[…]"
+CHUNK_SEPARATOR = "\n\n[…]\n\n"
+# Upper bound of chunks ranked per request; enough to fill the default limit
+MAX_RANKED_CHUNKS = 3000
+
+
+def _section(src: Source, body: str) -> str:
+    return f"# {src.title or 'Untitled source'}\n\n{body}"
+
+
+def _fair_share(sources: List[Source], limit: int) -> str:
+    """Shorten every source to its fair share of the limit.
+
+    Short sources keep their full text and leave their unused share to the
+    longer ones, so the result uses the limit as fully as possible.
+    """
+    texts = {str(s.id): (s.full_text or "").strip() for s in sources}
+    overhead = sum(len(_section(s, "")) + len(CUT_MARK) for s in sources)
+    overhead += len(SECTION_SEPARATOR) * (len(sources) - 1)
+    remaining = max(limit - overhead, 0)
+    shares: dict[str, int] = {}
+    pending = sorted(sources, key=lambda s: len(texts[str(s.id)]))
+    for index, src in enumerate(pending):
+        share = remaining // (len(pending) - index)
+        shares[str(src.id)] = min(len(texts[str(src.id)]), share)
+        remaining -= shares[str(src.id)]
+    parts = []
+    for src in sources:
+        text = texts[str(src.id)]
+        keep = shares[str(src.id)]
+        body = text if keep >= len(text) else text[:keep].rstrip() + CUT_MARK
+        parts.append(_section(src, body))
+    return SECTION_SEPARATOR.join(parts)
+
+
+async def _relevant_chunks(
+    prompt: str, sources: List[Source], limit: int
+) -> Optional[str]:
+    """The chunks of the sources most similar to the prompt, up to the limit.
+
+    Chunks keep their order inside each source. Returns None when the sources
+    have no embeddings or the embedding model is unavailable.
+    """
+    from open_notebook.database.repository import ensure_record_id, repo_query
+    from open_notebook.utils.embedding import generate_embedding
+
+    try:
+        embed = await generate_embedding(prompt)
+        rows = await repo_query(
+            """
+            SELECT source, order, content,
+                vector::similarity::cosine(embedding, $embed) AS similarity
+            FROM source_embedding
+            WHERE source IN $sources
+            ORDER BY similarity DESC
+            LIMIT $limit;
+            """,
+            {
+                "embed": embed,
+                "sources": [ensure_record_id(str(s.id)) for s in sources],
+                "limit": MAX_RANKED_CHUNKS,
+            },
+        )
+    except Exception as e:
+        logger.warning(f"Relevant chunks for note generation failed: {e}")
+        return None
+    by_source: dict[str, list[tuple[int, str]]] = {}
+    overhead = sum(len(_section(s, "")) for s in sources)
+    overhead += len(SECTION_SEPARATOR) * (len(sources) - 1)
+    used = overhead
+    for row in rows or []:
+        content = str(row.get("content") or "").strip()
+        if not content:
+            continue
+        cost = len(content) + len(CHUNK_SEPARATOR)
+        if used + cost > limit:
+            continue
+        used += cost
+        order = int(row.get("order") or 0)
+        by_source.setdefault(str(row.get("source")), []).append((order, content))
+    if not by_source:
+        return None
+    parts = []
+    for src in sources:
+        chunks = by_source.get(str(src.id))
+        if chunks:
+            body = CHUNK_SEPARATOR.join(c for _, c in sorted(chunks))
+            parts.append(_section(src, body))
+    return SECTION_SEPARATOR.join(parts)
+
+
+async def _sources_text(
+    notebook: Notebook, source_ids: Optional[List[str]], prompt: Optional[str] = None
+) -> str:
+    """Text of the chosen notebook sources, one section per source.
+
+    When the full texts do not fit the limit, a prompt gets the source chunks
+    most relevant to it; otherwise every source is shortened to a fair share.
+    """
     sources: List[Source] = await notebook.get_sources(include_full_text=True)
     if source_ids:
         by_id = {str(src.id): src for src in sources}
@@ -150,17 +248,25 @@ async def _sources_text(notebook: Notebook, source_ids: Optional[List[str]]) -> 
     usable = [src for src in sources if src.full_text and src.full_text.strip()]
     if not usable:
         raise InvalidInputError("The selected sources have no text yet")
-    text = "\n\n---\n\n".join(
-        f"# {src.title or 'Untitled source'}\n\n{(src.full_text or '').strip()}"
-        for src in usable
+    text = SECTION_SEPARATOR.join(
+        _section(src, (src.full_text or "").strip()) for src in usable
     )
     limit = _note_generation_max_chars()
-    if len(text) > limit:
-        raise InvalidInputError(
-            f"The selected sources are too long together ({len(text)} characters, "
-            f"limit {limit}). Select fewer sources."
-        )
-    return text
+    if len(text) <= limit:
+        return text
+    if prompt:
+        relevant = await _relevant_chunks(prompt, usable, limit)
+        if relevant:
+            logger.info(
+                f"Note generation: {len(text)} characters of sources over the "
+                f"limit {limit}, using the most relevant chunks ({len(relevant)})"
+            )
+            return relevant
+    logger.info(
+        f"Note generation: {len(text)} characters of sources over the limit "
+        f"{limit}, shortening every source to a fair share"
+    )
+    return _fair_share(usable, limit)
 
 
 async def _generate_title(content: str, fallback: str) -> str:
@@ -188,7 +294,9 @@ async def generate_note(request: NoteGenerateRequest):
     """
     try:
         notebook = await Notebook.get(request.notebook_id)
-        input_text = await _sources_text(notebook, request.source_ids)
+        input_text = await _sources_text(
+            notebook, request.source_ids, (request.prompt or "").strip() or None
+        )
 
         if request.transformation_id:
             transformation = await Transformation.get(request.transformation_id)

@@ -152,13 +152,61 @@ def test_sources_without_text_rejected(client, mocks):
     assert response.status_code == 400
 
 
-def test_too_long_sources_rejected(client, mocks, monkeypatch):
-    monkeypatch.setenv("OPEN_NOTEBOOK_NOTE_GENERATION_MAX_CHARS", "20")
-    response = client.post(
-        "/api/notes/generate", json={"notebook_id": "notebook:1", "prompt": "x"}
-    )
-    assert response.status_code == 400
-    assert "too long" in response.json()["detail"]
+LONG_SOURCES = [
+    _source("source:a", "Rybníky", "A" * 300),
+    _source("source:b", "Třeboňsko", "B" * 40),
+]
+
+
+def test_too_long_sources_use_relevant_chunks_for_prompt(client, mocks, monkeypatch):
+    monkeypatch.setenv("OPEN_NOTEBOOK_NOTE_GENERATION_MAX_CHARS", "200")
+    mocks.notebook.get_sources = AsyncMock(return_value=LONG_SOURCES)
+    rows = [
+        {"source": "source:a", "order": 2, "content": "druhý úsek", "similarity": 0.9},
+        {"source": "source:b", "order": 0, "content": "o Třeboni", "similarity": 0.8},
+        {"source": "source:a", "order": 0, "content": "první úsek", "similarity": 0.7},
+        {"source": "source:a", "order": 1, "content": "X" * 500, "similarity": 0.6},
+    ]
+    with (
+        patch(
+            "open_notebook.utils.embedding.generate_embedding",
+            AsyncMock(return_value=[0.1, 0.2]),
+        ),
+        patch(
+            "open_notebook.database.repository.repo_query",
+            AsyncMock(return_value=rows),
+        ),
+    ):
+        response = client.post(
+            "/api/notes/generate",
+            json={"notebook_id": "notebook:1", "prompt": "Rybníky na jihu"},
+        )
+    assert response.status_code == 200
+    text = mocks.graph.ainvoke.call_args.args[0]["input_text"]
+    assert len(text) <= 200
+    assert text.index("první úsek") < text.index("druhý úsek")
+    assert "o Třeboni" in text
+    assert "XXXX" not in text
+
+
+def test_too_long_sources_shortened_fairly(client, mocks, monkeypatch):
+    monkeypatch.setenv("OPEN_NOTEBOOK_NOTE_GENERATION_MAX_CHARS", "200")
+    mocks.notebook.get_sources = AsyncMock(return_value=LONG_SOURCES)
+    with patch(
+        "api.routers.notes.Transformation.get",
+        AsyncMock(
+            return_value=SimpleNamespace(title="Shrnutí", name="summary", model_id=None)
+        ),
+    ):
+        response = client.post(
+            "/api/notes/generate",
+            json={"notebook_id": "notebook:1", "transformation_id": "transformation:1"},
+        )
+    assert response.status_code == 200
+    text = mocks.graph.ainvoke.call_args.args[0]["input_text"]
+    assert len(text) <= 200
+    assert "B" * 40 in text  # the short source stays whole
+    assert "[…]" in text
 
 
 def test_missing_notebook_is_404(client, mocks):
