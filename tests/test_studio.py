@@ -179,3 +179,31 @@ def test_ask_model_puts_sources_first():
     assert system.content.startswith(studio.SOURCES_INTRO)
     assert system.content.endswith("# Rybníky\n\nText")
     assert human.content == "Úkol"
+
+
+def test_note_list_marks_studio_outputs(client, mocks):
+    # Seznam poznámek sešitu vynechává obsah: druh výstupu přidá API samo
+    listed = [
+        SimpleNamespace(
+            id=note_id,
+            title=note_id,
+            content=None,
+            note_type="ai",
+            created="2026-12-01",
+            updated="2026-12-01",
+        )
+        for note_id in ("note:a", "note:b")
+    ]
+    mocks.notebook.get_notes = AsyncMock(return_value=listed)
+    heads = [
+        {"id": "note:a", "head": "<!-- open-notebook-studio:mindmap sources=15 -->\n"},
+        {"id": "note:b", "head": "Obyčejná poznámka"},
+    ]
+    with patch(
+        "open_notebook.database.repository.repo_query", AsyncMock(return_value=heads)
+    ):
+        body = client.get("/api/notes", params={"notebook_id": "notebook:1"}).json()
+    assert [(n["studio_kind"], n["studio_sources"]) for n in body] == [
+        ("mindmap", 15),
+        (None, None),
+    ]

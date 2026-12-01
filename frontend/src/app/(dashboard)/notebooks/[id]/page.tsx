@@ -7,7 +7,7 @@ import { NotebookHeader } from '../components/NotebookHeader'
 import { SourcesColumn } from '../components/SourcesColumn'
 import { StudioColumn } from '@/components/studio/StudioColumn'
 import { NotesSection } from '@/components/notebooks/NotesSection'
-import { studioKind } from '@/lib/studio'
+import { noteStudioKind } from '@/lib/studio'
 import type { NoteResponse } from '@/lib/types/api'
 import { ChatColumn } from '../components/ChatColumn'
 import { useNotebook } from '@/lib/hooks/use-notebooks'
@@ -61,7 +61,7 @@ export default function NotebookPage() {
     const regular: NoteResponse[] = []
     const studio: NoteResponse[] = []
     for (const note of notes ?? []) {
-      ;(studioKind(note.content) ? studio : regular).push(note)
+      ;(noteStudioKind(note) ? studio : regular).push(note)
     }
     return { regularNotes: regular, studioOutputs: studio }
   }, [notes])

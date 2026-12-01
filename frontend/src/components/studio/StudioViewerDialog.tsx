@@ -4,9 +4,11 @@ import type { NoteResponse } from '@/lib/types/api'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { useNote } from '@/lib/hooks/use-notes'
+import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import {
   studioData,
-  studioKind,
+  noteStudioKind,
   studioKindLabel,
   studioReadable,
   type FlashcardsData,
@@ -24,9 +26,12 @@ interface StudioViewerDialogProps {
 /** Shows a Studio output: summary as text, flashcards to flip, mind map to explore. */
 export function StudioViewerDialog({ note, open, onOpenChange }: StudioViewerDialogProps) {
   const { t } = useTranslation()
-  const kind = studioKind(note?.content)
-  const flashcards = kind === 'flashcards' ? studioData<FlashcardsData>(note?.content) : null
-  const mindmap = kind === 'mindmap' ? studioData<MindMapData>(note?.content) : null
+  // Note lists leave the content out: the full note is loaded when it opens
+  const { data: full, isLoading } = useNote(note?.id, { enabled: open && !!note && !note.content })
+  const content = note?.content ?? full?.content
+  const kind = note ? noteStudioKind(note) : null
+  const flashcards = kind === 'flashcards' ? studioData<FlashcardsData>(content) : null
+  const mindmap = kind === 'mindmap' ? studioData<MindMapData>(content) : null
   const kindLabel = kind ? studioKindLabel(t, kind) : ''
 
   return (
@@ -36,13 +41,17 @@ export function StudioViewerDialog({ note, open, onOpenChange }: StudioViewerDia
           <DialogTitle>{note?.title || kindLabel}</DialogTitle>
           <DialogDescription>{kindLabel}</DialogDescription>
         </DialogHeader>
-        {flashcards && flashcards.cards.length > 0 ? (
+        {!content && isLoading ? (
+          <div className="flex justify-center py-10">
+            <LoadingSpinner />
+          </div>
+        ) : flashcards && flashcards.cards.length > 0 ? (
           <FlashcardsViewer cards={flashcards.cards} />
         ) : mindmap ? (
           <MindMapViewer root={mindmap.root} />
         ) : (
           <div className="text-sm leading-relaxed">
-            <MarkdownRenderer>{studioReadable(note?.content)}</MarkdownRenderer>
+            <MarkdownRenderer>{studioReadable(content)}</MarkdownRenderer>
           </div>
         )}
       </DialogContent>

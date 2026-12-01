@@ -36,6 +36,7 @@ vi.mock('./GenerateNoteDialog', () => ({
 
 vi.mock('@/lib/hooks/use-notes', () => ({
   useDeleteNote: () => ({ isPending: false, mutateAsync: vi.fn() }),
+  useNote: () => ({ data: undefined, isLoading: false }),
 }))
 
 vi.mock('@/lib/stores/notebook-columns-store', () => ({

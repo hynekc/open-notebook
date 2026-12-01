@@ -16,6 +16,9 @@ export interface NoteResponse {
   note_type: string | null
   created: string
   updated: string
+  /** Studio output kind and source count (lists leave the content out) */
+  studio_kind?: string | null
+  studio_sources?: number | null
 }
 
 export interface SourceListResponse {

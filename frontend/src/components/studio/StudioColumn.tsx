@@ -19,7 +19,7 @@ import { CollapsibleColumn, createCollapseButton } from '@/components/notebooks/
 import { useDeleteNote } from '@/lib/hooks/use-notes'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { useNotebookColumnsStore } from '@/lib/stores/notebook-columns-store'
-import { studioKind, studioKindLabel, studioSourceCount, type StudioKind } from '@/lib/studio'
+import { noteStudioKind, noteStudioSources, studioKindLabel, type StudioKind } from '@/lib/studio'
 import { getDateLocale } from '@/lib/utils/date-locale'
 import { cn } from '@/lib/utils'
 import { StudioPanel } from './StudioPanel'
@@ -100,9 +100,9 @@ export function StudioColumn({ notebookId, sources, sourceSelections, outputs, i
                     <StudioJobRow key={job.id} job={job} />
                   ))}
                   {outputs.map((note) => {
-                    const kind = studioKind(note.content)
+                    const kind = noteStudioKind(note)
                     const { icon: Icon, color } = KIND_ICONS[kind ?? 'summary_brief']
-                    const count = studioSourceCount(note.content)
+                    const count = noteStudioSources(note)
                     const when = formatDistanceToNow(new Date(note.updated), {
                       addSuffix: true,
                       locale: getDateLocale(language),

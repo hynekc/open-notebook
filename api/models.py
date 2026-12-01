@@ -289,6 +289,9 @@ class NoteResponse(BaseModel):
     created: str
     updated: str
     command_id: Optional[str] = None
+    # Studio outputs (lists leave the content out, so these say what it is)
+    studio_kind: Optional[str] = None
+    studio_sources: Optional[int] = None
 
 
 # Embedding API models

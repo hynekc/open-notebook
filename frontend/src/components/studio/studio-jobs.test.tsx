@@ -14,6 +14,7 @@ vi.mock('@/lib/hooks/use-sharing', () => ({ useNotebookAccess: () => undefined }
 vi.mock('@/lib/hooks/use-notes', () => ({
   useDeleteNote: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useNoteGenerationProgress: () => ({ data: { stage: 'writing', stage_elapsed_seconds: 3 } }),
+  useNote: () => ({ data: undefined, isLoading: false }),
 }))
 vi.mock('@/lib/api/studio', () => ({ studioApi: { generate: api.generate } }))
 

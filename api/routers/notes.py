@@ -1,4 +1,5 @@
 import os
+import re
 import time
 from typing import List, Literal, Optional
 
@@ -23,6 +24,32 @@ from open_notebook.exceptions import (
 router = APIRouter()
 
 
+# Studio outputs start with a marker (see api/routers/studio.py). Note lists
+# leave the content out, so the marker is read from the start of the content.
+STUDIO_MARKER = re.compile(
+    r"^<!--\s*open-notebook-studio:([a-z_]+)(?:\s+sources=(\d+))?\s*-->"
+)
+
+
+async def _studio_marks(note_ids: List[str]) -> dict[str, tuple[str, Optional[int]]]:
+    """Kind and source count of the Studio outputs among the notes."""
+    if not note_ids:
+        return {}
+    from open_notebook.database.repository import ensure_record_id, repo_query
+
+    rows = await repo_query(
+        "SELECT id, string::slice(content ?? '', 0, 120) AS head FROM $ids",
+        {"ids": [ensure_record_id(note_id) for note_id in note_ids]},
+    )
+    marks: dict[str, tuple[str, Optional[int]]] = {}
+    for row in rows or []:
+        match = STUDIO_MARKER.match(str(row.get("head") or ""))
+        if match:
+            count = int(match.group(2)) if match.group(2) else None
+            marks[str(row["id"])] = (match.group(1), count)
+    return marks
+
+
 @router.get("/notes", response_model=List[NoteResponse])
 async def get_notes(
     notebook_id: Optional[str] = Query(None, description="Filter by notebook ID"),
@@ -39,6 +66,7 @@ async def get_notes(
             # Get all notes
             notes = await Note.get_all(order_by="updated desc")
 
+        marks = await _studio_marks([str(note.id) for note in notes if note.id])
         return [
             NoteResponse(
                 id=note.id or "",
@@ -47,6 +75,8 @@ async def get_notes(
                 note_type=note.note_type,
                 created=str(note.created),
                 updated=str(note.updated),
+                studio_kind=marks.get(str(note.id), (None, None))[0],
+                studio_sources=marks.get(str(note.id), (None, None))[1],
             )
             for note in notes
         ]

@@ -35,6 +35,17 @@ export function studioKind(content?: string | null): StudioKind | null {
   return kind && KINDS.includes(kind) ? kind : null
 }
 
+/** Kind of a Studio output from a note list entry (content may be left out) */
+export function noteStudioKind(note: { content?: string | null; studio_kind?: string | null }): StudioKind | null {
+  const kind = note.studio_kind as StudioKind | null | undefined
+  return kind && KINDS.includes(kind) ? kind : studioKind(note.content)
+}
+
+/** Source count of a Studio output from a note list entry */
+export function noteStudioSources(note: { content?: string | null; studio_sources?: number | null }): number | null {
+  return note.studio_sources ?? studioSourceCount(note.content)
+}
+
 /** How many sources the output was generated from (older outputs: unknown) */
 export function studioSourceCount(content?: string | null): number | null {
   const count = content?.match(MARKER)?.[2]
