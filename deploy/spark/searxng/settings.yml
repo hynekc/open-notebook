@@ -6,16 +6,14 @@
 use_default_settings:
   # Jen vyhledávače, které z jednoho serveru bez prohlížeče odpovídají.
   # Google, DuckDuckGo, Brave a Startpage takové dotazy brzy blokují
-  # (CAPTCHA, „příliš mnoho požadavků“), proto zde nejsou.
+  # (CAPTCHA, „příliš mnoho požadavků“), proto zde nejsou. Qwant a Yahoo
+  # odmítají také (přístup odepřen, chyba HTTP), Wikidata se nespustí.
   engines:
     keep_only:
       - bing
       - mojeek
-      - qwant
       - seznam
       - wikipedia
-      - wikidata
-      - yahoo
 
 general:
   instance_name: "Open Notebook – vyhledávání"
@@ -47,13 +45,7 @@ engines:
     disabled: false
   - name: mojeek
     disabled: false
-  - name: qwant
-    disabled: false
   - name: seznam
     disabled: false
   - name: wikipedia
-    disabled: false
-  - name: wikidata
-    disabled: false
-  - name: yahoo
     disabled: false
