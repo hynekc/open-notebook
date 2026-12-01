@@ -3,7 +3,19 @@
 #
 # Běží jen ve vnitřní síti docker compose (a na 127.0.0.1 pro kontrolu).
 # Tajný klíč se nastavuje proměnnou SEARXNG_SECRET v .env, ne tady.
-use_default_settings: true
+use_default_settings:
+  # Jen vyhledávače, které z jednoho serveru bez prohlížeče odpovídají.
+  # Google, DuckDuckGo, Brave a Startpage takové dotazy brzy blokují
+  # (CAPTCHA, „příliš mnoho požadavků“), proto zde nejsou.
+  engines:
+    keep_only:
+      - bing
+      - mojeek
+      - qwant
+      - seznam
+      - wikipedia
+      - wikidata
+      - yahoo
 
 general:
   instance_name: "Open Notebook – vyhledávání"
@@ -28,3 +40,20 @@ ui:
 outgoing:
   request_timeout: 5.0
   max_request_timeout: 10.0
+
+# Zapnout i vyhledávače, které jsou ve výchozím nastavení SearXNG vypnuté
+engines:
+  - name: bing
+    disabled: false
+  - name: mojeek
+    disabled: false
+  - name: qwant
+    disabled: false
+  - name: seznam
+    disabled: false
+  - name: wikipedia
+    disabled: false
+  - name: wikidata
+    disabled: false
+  - name: yahoo
+    disabled: false
