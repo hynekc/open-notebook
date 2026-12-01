@@ -335,6 +335,16 @@ def main() -> int:
             raise ChybaKonfigurace(
                 "PRISTUP_TOKEN musí mít aspoň 32 znaků (openssl rand -hex 24)"
             )
+        certs = Path(env["ON_DATA_DIR"]) / "certs"
+        potrebne = ["notebook.crt", "notebook.key"]
+        if ano(env.get("LDAP_ZAPNUTO")):
+            potrebne.append("ucs-root-ca.crt")
+        for nazev in potrebne:
+            if not (certs / nazev).is_file():
+                raise ChybaKonfigurace(
+                    f"Chybí soubor {certs / nazev} (je-li to složka, smažte ji "
+                    "příkazem sudo rmdir a soubor zkopírujte podle VICE-UZIVATELU.md)"
+                )
         ucty = nacti_mistni_ucty(Path(args.uzivatele))
         print(
             f"Přihlášení: LDAP {'zapnuté' if ano(env.get('LDAP_ZAPNUTO')) else 'vypnuté'}, "

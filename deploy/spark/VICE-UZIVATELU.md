@@ -241,26 +241,41 @@ Certifikát a klíč jsou tajné, proto se do gitu nedávají. Na spark-host se 
 **Stroj:** spark-host · **Složka:** `/home/user/open-notebook-data/certs` · **Terminál:** SSH
 
 ```bash
-mkdir -p /home/user/open-notebook-data/certs
-cd /home/user/open-notebook-data/certs
-scp root@ldap.example.lab:/etc/univention/ssl/notebook.example.lab/cert.pem /home/user/open-notebook-data/certs/notebook.crt
-scp root@ldap.example.lab:/etc/univention/ssl/notebook.example.lab/private.key /home/user/open-notebook-data/certs/notebook.key
-curl -fsS http://ldap.example.lab/ucs-root-ca.crt -o /home/user/open-notebook-data/certs/ucs-root-ca.crt
-chmod 600 /home/user/open-notebook-data/certs/notebook.key
-chmod 644 /home/user/open-notebook-data/certs/notebook.crt /home/user/open-notebook-data/certs/ucs-root-ca.crt
-ls -l /home/user/open-notebook-data/certs
-openssl verify -CAfile /home/user/open-notebook-data/certs/ucs-root-ca.crt /home/user/open-notebook-data/certs/notebook.crt
+mkdir -p /home/user/open-notebook-data/certs && cd /home/user/open-notebook-data/certs && pwd
 ```
 
-`scp` se dvakrát zeptá na heslo uživatele root na ldap-server. Pokud ldap-server nepovoluje přihlášení roota přes SSH (`Permission denied`), napište mi, zkopírujeme soubory přes uživatele Administrator.
+**Očekávaný výstup:** `/home/user/open-notebook-data/certs`
+
+Každý z následujících tří příkazů se zeptá na heslo uživatele root na ldap-server:
+
+```bash
+scp root@ldap.example.lab:/etc/univention/ssl/notebook.example.lab/cert.pem /home/user/open-notebook-data/certs/notebook.crt
+```
+
+```bash
+scp root@ldap.example.lab:/etc/univention/ssl/notebook.example.lab/private.key /home/user/open-notebook-data/certs/notebook.key
+```
+
+```bash
+scp root@ldap.example.lab:/etc/univention/ssl/ucsCA/CAcert.pem /home/user/open-notebook-data/certs/ucs-root-ca.crt
+```
+
+**Očekávaný výstup** u každého: název souboru a `100%`. Pokud ldap-server nepovoluje přihlášení roota přes SSH (`Permission denied`), napište mi, zkopírujeme soubory přes uživatele Administrator.
+
+```bash
+cd /home/user/open-notebook-data/certs && test -f notebook.crt && test -f notebook.key && test -f ucs-root-ca.crt && chmod 600 notebook.key && chmod 644 notebook.crt ucs-root-ca.crt && ls -l && openssl x509 -noout -subject -in ucs-root-ca.crt && openssl verify -CAfile ucs-root-ca.crt notebook.crt
+```
 
 **Očekávaný výstup:**
 ```
 -rw-r--r-- 1 user user ... notebook.crt
 -rw------- 1 user user ... notebook.key
 -rw-r--r-- 1 user user ... ucs-root-ca.crt
-/home/user/open-notebook-data/certs/notebook.crt: OK
+subject=C=DE, ..., CN=Univention Corporate Server Root CA (ID=...), ...
+notebook.crt: OK
 ```
+
+Pozor: dokud `ucs-root-ca.crt` neexistuje, nespouštějte příkazy s `docker run -v …/ucs-root-ca.crt`. Docker by na jeho místě vytvořil prázdnou složku patřící uživateli root (pak ji smažte příkazem `sudo rmdir /home/user/open-notebook-data/certs/ucs-root-ca.crt` a soubor zkopírujte znovu).
 
 ---
 
@@ -271,8 +286,7 @@ Ověří, že spark-host se dostane na LDAPS serveru UCS, že CA sedí a že hes
 **Stroj:** spark-host · **Složka:** `/home/user` · **Terminál:** SSH
 
 ```bash
-cd /home/user
-sudo docker run --rm -it \
+cd /home/user && test -f /home/user/open-notebook-data/certs/ucs-root-ca.crt && sudo docker run --rm -it --dns 192.0.2.10 \
   -v /home/user/open-notebook-data/certs/ucs-root-ca.crt:/ca.crt:ro \
   -e LDAPTLS_CACERT=/ca.crt \
   alpine:3 sh -c "apk add -q openldap-clients && ldapsearch -LLL -H ldaps://ldap.example.lab:636 -D 'uid=svc-notebook,cn=users,dc=example,dc=lab' -W -b 'cn=users,dc=example,dc=lab' '(uid=VASE_JMENO)' uid displayName"
@@ -288,7 +302,7 @@ uid: VASE_JMENO
 displayName: <vaše jméno>
 ```
 
-`ldap_bind: Invalid credentials (49)` znamená špatné heslo. `Can't contact LDAP server (-1)` znamená, že nesedí DNS, port 636 nebo CA.
+`ldap_bind: Invalid credentials (49)` znamená špatné heslo. `Can't contact LDAP server (-1)` znamená, že nesedí DNS, port 636 nebo CA. Spojení a certifikát ověří `openssl s_client -connect ldap.example.lab:636 -CAfile /home/user/open-notebook-data/certs/ucs-root-ca.crt </dev/null 2>&1 | grep -E '^subject=|Verify return code'` (má skončit `Verify return code: 0 (ok)`). `--dns` je adresa DNS serveru UCS: alpine se jinak ptá všech DNS serverů najednou a odpověď veřejného DNS (např. 8.8.8.8) může vyhrát.
 
 ---
 
