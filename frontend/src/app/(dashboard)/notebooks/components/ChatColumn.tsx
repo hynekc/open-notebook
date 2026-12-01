@@ -10,6 +10,7 @@ import { AlertCircle } from 'lucide-react'
 import { ContextSelections } from '../[id]/page'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { SourceListResponse } from '@/lib/types/api'
+import { NotebookGuide } from './NotebookGuide'
 
 interface ChatColumnProps {
   notebookId: string
@@ -110,6 +111,13 @@ export function ChatColumn({ notebookId, contextSelections, sources, sourcesLoad
       loadingSessions={chat.loadingSessions}
       notebookContextStats={contextStats}
       notebookId={notebookId}
+      emptyState={
+        <NotebookGuide
+          notebookId={notebookId}
+          sources={sources}
+          onAsk={(question) => void chat.sendMessage(question)}
+        />
+      }
     />
   )
 }

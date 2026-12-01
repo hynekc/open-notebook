@@ -21,7 +21,8 @@ import { useCreateNotebook } from '@/lib/hooks/use-notebooks'
 import { useTranslation } from '@/lib/hooks/use-translation'
 
 const createNotebookSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
+  // Empty name: the notebook is "untitled" and gets the title suggested from its sources
+  name: z.string(),
   description: z.string().optional(),
 })
 
@@ -52,7 +53,8 @@ export function CreateNotebookDialog({ open, onOpenChange }: CreateNotebookDialo
   const closeDialog = () => onOpenChange(false)
 
   const onSubmit = async (data: CreateNotebookFormData) => {
-    await createNotebook.mutateAsync(data)
+    const name = data.name.trim() || t('notebooks.untitledNotebook')
+    await createNotebook.mutateAsync({ ...data, name })
     closeDialog()
     reset()
   }
@@ -75,11 +77,11 @@ export function CreateNotebookDialog({ open, onOpenChange }: CreateNotebookDialo
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="notebook-name">{t('common.name')} *</Label>
+            <Label htmlFor="notebook-name">{t('common.name')}</Label>
             <Input
               id="notebook-name"
               {...register('name')}
-              placeholder={t('notebooks.namePlaceholder')}
+              placeholder={t('notebooks.namePlaceholderAuto')}
               autoComplete="off"
             />
             {errors.name && (

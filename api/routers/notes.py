@@ -258,6 +258,7 @@ async def _sources_text(
     source_ids: Optional[List[str]],
     prompt: Optional[str] = None,
     progress_id: Optional[str] = None,
+    limit: Optional[int] = None,
 ) -> str:
     """Text of the chosen notebook sources, one section per source.
 
@@ -278,7 +279,7 @@ async def _sources_text(
     text = SECTION_SEPARATOR.join(
         _section(src, (src.full_text or "").strip()) for src in usable
     )
-    limit = _note_generation_max_chars()
+    limit = limit or _note_generation_max_chars()
     _set_progress(progress_id, "sources", source_count=len(usable))
     if len(text) <= limit:
         return text

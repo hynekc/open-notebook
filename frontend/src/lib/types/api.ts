@@ -144,6 +144,20 @@ export interface NoteGenerationProgress {
   shortened?: 'relevant' | 'fair_share' | null
 }
 
+/** Notebook guide: summary, suggested title and questions (like NotebookLM) */
+export interface NotebookGuide {
+  notebook_id: string
+  summary: string
+  suggested_title: string
+  questions: string[]
+  source_count: number
+  generated_at: string
+}
+
+export interface NotebookGuideResponse extends NotebookGuide {
+  notebook_name: string
+}
+
 export interface CreateSourceRequest {
   // Backward compatibility: support old single notebook_id
   notebook_id?: string

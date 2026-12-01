@@ -21,13 +21,23 @@ interface GenerateNoteProgressProps {
   startedAt: number
   /** The server does not report stages (older API): show only the timer */
   unavailable?: boolean
+  /** Stages to list (default: the note generation stages) */
+  stages?: NoteGenerationStage[]
+  /** Heading of the status bar (default: note generation) */
+  title?: string
 }
 
 /**
  * Status bar of a running note generation: the stages with the current one
  * highlighted, how long it has been running and a bar of the progress.
  */
-export function GenerateNoteProgress({ progress, startedAt, unavailable = false }: GenerateNoteProgressProps) {
+export function GenerateNoteProgress({
+  progress,
+  startedAt,
+  unavailable = false,
+  stages: stageList = STAGES,
+  title,
+}: GenerateNoteProgressProps) {
   const { t, language } = useTranslation()
   const [now, setNow] = useState(() => Date.now())
 
@@ -48,7 +58,7 @@ export function GenerateNoteProgress({ progress, startedAt, unavailable = false 
     )
   }
   // "selecting" only happens when the sources are over the limit
-  const stages = STAGES.filter((stage) => stage !== 'selecting' || progress?.shortened)
+  const stages = stageList.filter((stage) => stage !== 'selecting' || progress?.shortened)
   const current = progress && progress.stage !== 'error' ? progress.stage : 'sources'
   const currentIndex = current === 'done' ? stages.length : Math.max(0, stages.indexOf(current))
   // The current stage counts as half done, so the bar moves when it starts
@@ -87,7 +97,7 @@ export function GenerateNoteProgress({ progress, startedAt, unavailable = false 
   return (
     <div className="space-y-2 rounded-md border border-border p-3" role="status" aria-live="polite">
       <div className="flex items-center justify-between text-sm">
-        <span className="font-medium">{t('notebooks.generateProgressTitle')}</span>
+        <span className="font-medium">{title ?? t('notebooks.generateProgressTitle')}</span>
         <span className="tabular-nums text-muted-foreground">{formatDuration(elapsed)}</span>
       </div>
       <div

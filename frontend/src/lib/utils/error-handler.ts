@@ -40,6 +40,7 @@ export const ERROR_MAP: Record<string, string> = {
   "Some of the selected sources are not in this notebook": "apiErrors.noteSourcesNotInNotebook",
   "The selected sources have no text yet": "apiErrors.noteSourcesNoText",
   "The selected sources are too long together": "apiErrors.noteSourcesTooLong",
+  "The model did not return a usable notebook summary": "apiErrors.guideUnusable",
   "The search engine is not reachable": "apiErrors.webSearchUnreachable",
   "The search engine did not answer in time": "apiErrors.webSearchTimeout",
   "The search engine refused the request": "apiErrors.webSearchRefused",

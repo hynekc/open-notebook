@@ -166,6 +166,12 @@ class FalesneApi:
             await zaznam(request)
             return JSONResponse({"stage": "writing", "elapsed_seconds": 1.0})
 
+        async def pruvodce(request: Request):
+            await zaznam(request)
+            if request.method == "POST":
+                return JSONResponse({"summary": "S", "notebook_name": "N"})
+            return JSONResponse({"summary": "S"})
+
         async def poznamka(request: Request):
             await zaznam(request)
             return JSONResponse(api.poznamky[request.path_params["id"]])
@@ -216,6 +222,7 @@ class FalesneApi:
             routes=[
                 Route("/api/notebooks", sesity, methods=["GET", "POST"]),
                 Route("/api/notebooks/{id}", sesit, methods=["GET", "PUT", "DELETE"]),
+                Route("/api/notebooks/{id}/guide", pruvodce, methods=["GET", "POST"]),
                 Route(
                     "/api/notebooks/{nb}/sources/{src}",
                     clen,
@@ -876,3 +883,27 @@ def test_prubeh_generovani_vidi_jen_autor(prostredi):
         headers=jako(PETR),
     )
     assert odpoved.status_code == 400
+
+
+def test_pruvodce_sesitu_cte_ctenar_generuje_editor(prostredi):
+    _, tc = prostredi
+    prihlas_vsechny(tc)
+    nb = tc.post("/api/notebooks", json={"name": "Janin"}, headers=jako(JANA)).json()[
+        "id"
+    ]
+    cesta = f"/api/notebooks/{nb}/guide"
+    # cizí sešit: nic
+    assert tc.get(cesta, headers=jako(PETR)).status_code == 404
+    assert tc.post(cesta, json={}, headers=jako(PETR)).status_code == 404
+    sdilej(tc, JANA, nb, [{"komu": PETR, "role": "ctenar"}])
+    assert tc.get(cesta, headers=jako(PETR)).status_code == 200
+    assert tc.post(cesta, json={}, headers=jako(PETR)).status_code == 403
+    odpoved = tc.post(
+        cesta,
+        json={"apply_title": True, "progress_id": "pruvodce-jana"},
+        headers=jako(JANA),
+    )
+    assert odpoved.status_code == 200
+    prubeh = "/api/notes/generate/progress/pruvodce-jana"
+    assert tc.get(prubeh, headers=jako(JANA)).status_code == 200
+    assert tc.get(prubeh, headers=jako(PETR)).status_code == 404

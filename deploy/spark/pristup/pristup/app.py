@@ -549,6 +549,27 @@ async def sesit_cti(
     return s.proud(await s.predej(request))
 
 
+@obsluha("sesit_pruvodce_cti")
+async def sesit_pruvodce_cti(
+    s: Sluzba, request: Request, u: Uzivatel, p: Prava, par: dict[str, str]
+) -> Response:
+    await p.vyzaduj_sesit(par["notebook_id"], "ctenar")
+    return s.proud(await s.predej(request))
+
+
+@obsluha("sesit_pruvodce_generuj")
+async def sesit_pruvodce_generuj(
+    s: Sluzba, request: Request, u: Uzivatel, p: Prava, par: dict[str, str]
+) -> Response:
+    # Generování mění název sešitu a zabírá model: jen editor a vlastník
+    await p.vyzaduj_sesit(par["notebook_id"], "editor")
+    _, data = await _json_telo(request)
+    _zapis_prubeh(s, u, data.get("progress_id"))
+    odpoved = await s.predej(request)
+    s.api.vyprazdni()
+    return s.proud(odpoved)
+
+
 @obsluha("sesit_uprav")
 async def sesit_uprav(
     s: Sluzba, request: Request, u: Uzivatel, p: Prava, par: dict[str, str]
@@ -904,6 +925,18 @@ async def poznamka_vytvor(
     return await _vytvor_poznamku(s, request, u, p)
 
 
+def _zapis_prubeh(s: Sluzba, u: Uzivatel, prubeh: object) -> None:
+    """Zapamatuje si, kdo spustil generování s daným progress_id."""
+    if not isinstance(prubeh, str) or not prubeh:
+        return
+    vlastnik = s.prubehy.get(prubeh)
+    if vlastnik is not None and vlastnik != u.email:
+        raise Odmitnuto(400, "progress_id is already in use")
+    if len(s.prubehy) > 10_000:
+        s.prubehy.clear()
+    s.prubehy[prubeh] = u.email
+
+
 @obsluha("poznamka_generuj")
 async def poznamka_generuj(
     s: Sluzba, request: Request, u: Uzivatel, p: Prava, par: dict[str, str]
@@ -912,14 +945,7 @@ async def poznamka_generuj(
     _, data = await _json_telo(request)
     if not data.get("notebook_id"):
         raise Odmitnuto(400, "notebook_id is required")
-    prubeh = data.get("progress_id")
-    if isinstance(prubeh, str) and prubeh:
-        vlastnik = s.prubehy.get(prubeh)
-        if vlastnik is not None and vlastnik != u.email:
-            raise Odmitnuto(400, "progress_id is already in use")
-        if len(s.prubehy) > 10_000:
-            s.prubehy.clear()
-        s.prubehy[prubeh] = u.email
+    _zapis_prubeh(s, u, data.get("progress_id"))
     return await _vytvor_poznamku(s, request, u, p)
 
 

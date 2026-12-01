@@ -44,6 +44,7 @@ from api.routers import (
     insights,
     languages,
     models,
+    notebook_guide,
     notebooks,
     notes,
     podcasts,
@@ -485,6 +486,7 @@ app.include_router(providers.router, prefix="/api", tags=["providers"])
 app.include_router(capabilities.router, prefix="/api", tags=["capabilities"])
 app.include_router(languages.router, prefix="/api", tags=["languages"])
 app.include_router(web_search.router, prefix="/api", tags=["web-search"])
+app.include_router(notebook_guide.router, prefix="/api", tags=["notebooks"])
 
 
 @app.get("/")
