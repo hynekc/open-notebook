@@ -1,11 +1,14 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useParams } from 'next/navigation'
 import { AppShell } from '@/components/layout/AppShell'
 import { NotebookHeader } from '../components/NotebookHeader'
 import { SourcesColumn } from '../components/SourcesColumn'
 import { StudioColumn } from '@/components/studio/StudioColumn'
+import { NotesSection } from '@/components/notebooks/NotesSection'
+import { studioKind } from '@/lib/studio'
+import type { NoteResponse } from '@/lib/types/api'
 import { ChatColumn } from '../components/ChatColumn'
 import { useNotebook } from '@/lib/hooks/use-notebooks'
 import { useNotebookSources } from '@/lib/hooks/use-sources'
@@ -16,7 +19,7 @@ import { useIsDesktop } from '@/lib/hooks/use-media-query'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { cn } from '@/lib/utils'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ArrowLeft, FileText, StickyNote, MessageSquare } from 'lucide-react'
+import { ArrowLeft, FileText, Sparkles, MessageSquare } from 'lucide-react'
 import Link from 'next/link'
 import { Button } from '@/components/ui/button'
 import {
@@ -52,6 +55,17 @@ export default function NotebookPage() {
   } = useNotebookSources(notebookId)
   const { data: notes, isLoading: notesLoading } = useNotes(notebookId)
 
+  // Studio outputs live in the Studio column; the other notes sit above the
+  // sources and are the only ones offered as chat context
+  const { regularNotes, studioOutputs } = useMemo(() => {
+    const regular: NoteResponse[] = []
+    const studio: NoteResponse[] = []
+    for (const note of notes ?? []) {
+      ;(studioKind(note.content) ? studio : regular).push(note)
+    }
+    return { regularNotes: regular, studioOutputs: studio }
+  }, [notes])
+
   // Get collapse states for dynamic layout
   const { sourcesCollapsed, notesCollapsed } = useNotebookColumnsStore()
 
@@ -86,13 +100,13 @@ export default function NotebookPage() {
   }, [sources, sourceContextDefault])
 
   useEffect(() => {
-    if (notes && notes.length > 0) {
+    if (regularNotes.length > 0) {
       setContextSelections(prev => ({
         ...prev,
-        notes: computeNoteSelections(prev.notes, notes, noteContextDefault),
+        notes: computeNoteSelections(prev.notes, regularNotes, noteContextDefault),
       }))
     }
-  }, [notes, noteContextDefault])
+  }, [regularNotes, noteContextDefault])
 
   const handleSourceContextModeChange = (sourceId: string, mode: ContextMode) => {
     setContextSelections(prev => ({
@@ -130,9 +144,19 @@ export default function NotebookPage() {
     setNoteContextDefault(action)
     setContextSelections(prev => ({
       ...prev,
-      notes: applyBulkNoteContext(prev.notes, notes ?? [], action),
+      notes: applyBulkNoteContext(prev.notes, regularNotes, action),
     }))
   }
+
+  const notesSection = (
+    <NotesSection
+      notebookId={notebookId}
+      notes={regularNotes}
+      contextSelections={contextSelections.notes}
+      onContextModeChange={handleNoteContextModeChange}
+      onBulkContextModeChange={handleBulkNoteContext}
+    />
+  )
 
   if (notebookLoading) {
     return (
@@ -178,8 +202,8 @@ export default function NotebookPage() {
                       {t('navigation.sources')}
                     </TabsTrigger>
                     <TabsTrigger value="notes" className="gap-2">
-                      <StickyNote className="h-4 w-4" />
-                      {t('common.notes')}
+                      <Sparkles className="h-4 w-4" />
+                      {t('studio.title')}
                     </TabsTrigger>
                     <TabsTrigger value="chat" className="gap-2">
                       <MessageSquare className="h-4 w-4" />
@@ -204,18 +228,16 @@ export default function NotebookPage() {
                     hasNextPage={hasNextPage}
                     isFetchingNextPage={isFetchingNextPage}
                     fetchNextPage={fetchNextPage}
+                    notesSection={notesSection}
                   />
                 )}
                 {mobileActiveTab === 'notes' && (
                   <StudioColumn
-                    sourceSelections={contextSelections.sources}
-                    notes={notes}
-                    isLoading={notesLoading}
                     notebookId={notebookId}
                     sources={sources}
-                    contextSelections={contextSelections.notes}
-                    onContextModeChange={handleNoteContextModeChange}
-                    onBulkContextModeChange={handleBulkNoteContext}
+                    sourceSelections={contextSelections.sources}
+                    outputs={studioOutputs}
+                    isLoading={notesLoading}
                   />
                 )}
                 {mobileActiveTab === 'chat' && (
@@ -252,6 +274,7 @@ export default function NotebookPage() {
                 hasNextPage={hasNextPage}
                 isFetchingNextPage={isFetchingNextPage}
                 fetchNextPage={fetchNextPage}
+                notesSection={notesSection}
               />
             </div>
 
@@ -265,20 +288,18 @@ export default function NotebookPage() {
               />
             </div>
 
-            {/* Studio Column - generated outputs and notes on the right */}
+            {/* Studio Column - what can be generated and the generated outputs */}
             <div className={cn(
-              'transition-all duration-150 lg:pr-6 lg:-mr-6',
-              notesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-[30%]'
+              'transition-all duration-150',
+              // The scrollbar gutter trick only when expanded; collapsed, the padding would squeeze the bar
+              notesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-[28%] lg:pr-6 lg:-mr-6'
             )}>
               <StudioColumn
-                sourceSelections={contextSelections.sources}
-                notes={notes}
-                isLoading={notesLoading}
                 notebookId={notebookId}
                 sources={sources}
-                contextSelections={contextSelections.notes}
-                onContextModeChange={handleNoteContextModeChange}
-                onBulkContextModeChange={handleBulkNoteContext}
+                sourceSelections={contextSelections.sources}
+                outputs={studioOutputs}
+                isLoading={notesLoading}
               />
             </div>
           </div>

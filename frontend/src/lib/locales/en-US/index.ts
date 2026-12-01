@@ -131,6 +131,10 @@ export const enUS = {
   },
   studio: {
     title: "Studio",
+    outputsEmpty: "Studio outputs will appear here.",
+    outputSources: "{{count}} sources",
+    open: "Open",
+    deleteConfirm: "Delete this Studio output? This cannot be undone.",
     tileSummary: "Summary",
     tilePresentation: "Presentation",
     tilePodcast: "Audio podcast",
@@ -148,7 +152,7 @@ export const enUS = {
     focusLabel: "Focus (optional)",
     focusPlaceholder: "For example the risks, or only the 2025 figures",
     generating: "Generating",
-    generated: "Saved to notes",
+    generated: "Saved to Studio",
     failed: "Couldn't generate",
     flashcardQuestion: "Question",
     flashcardAnswer: "Answer",
@@ -260,6 +264,8 @@ export const enUS = {
     ask: "Ask",
   },
   notebooks: {
+    newNote: "New note",
+    notesEmptyHint: "No notes yet. Save a chat answer or write a new note.",
     title: "Notebooks",
     newNotebook: "New Notebook",
     searchPlaceholder: "Search notebooks...",

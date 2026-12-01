@@ -25,7 +25,7 @@ export interface MindMapData {
   root: MindMapNode
 }
 
-const MARKER = /^<!--\s*open-notebook-studio:([a-z_]+)\s*-->\s*/
+const MARKER = /^<!--\s*open-notebook-studio:([a-z_]+)(?:\s+sources=(\d+))?\s*-->\s*/
 const DATA_BLOCK = /```json open-notebook-studio\n([\s\S]*?)\n```\s*$/
 const KINDS: StudioKind[] = ['summary_brief', 'summary_detailed', 'flashcards', 'mindmap']
 
@@ -33,6 +33,12 @@ export function studioKind(content?: string | null): StudioKind | null {
   const match = content?.match(MARKER)
   const kind = match?.[1] as StudioKind | undefined
   return kind && KINDS.includes(kind) ? kind : null
+}
+
+/** How many sources the output was generated from (older outputs: unknown) */
+export function studioSourceCount(content?: string | null): number | null {
+  const count = content?.match(MARKER)?.[2]
+  return count ? Number(count) : null
 }
 
 /** Content without the marker and the data block (Markdown for reading) */

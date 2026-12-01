@@ -133,6 +133,10 @@ export const plPL = {
   },
   studio: {
     title: "Studio",
+    outputsEmpty: "Tutaj pojawią się wyniki ze Studia.",
+    outputSources: "Źródła: {{count}}",
+    open: "Otwórz",
+    deleteConfirm: "Usunąć ten wynik ze Studia? Tej operacji nie można cofnąć.",
     tileSummary: "Podsumowanie",
     tilePresentation: "Prezentacja",
     tilePodcast: "Podcast audio",
@@ -150,7 +154,7 @@ export const plPL = {
     focusLabel: "Ukierunkowanie (opcjonalnie)",
     focusPlaceholder: "Na przykład ryzyka albo tylko dane z 2025 roku",
     generating: "Generowanie",
-    generated: "Zapisano w notatkach",
+    generated: "Zapisano w Studiu",
     failed: "Nie udało się wygenerować",
     flashcardQuestion: "Pytanie",
     flashcardAnswer: "Odpowiedź",
@@ -262,6 +266,8 @@ export const plPL = {
     ask: "Pytaj",
   },
   notebooks: {
+    newNote: "Nowa notatka",
+    notesEmptyHint: "Brak notatek. Zapisz odpowiedź z czatu lub napisz nową notatkę.",
     title: "Notatniki",
     newNotebook: "Nowy notatnik",
     searchPlaceholder: "Szukaj notatników...",

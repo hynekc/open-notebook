@@ -133,6 +133,10 @@ export const itIT = {
   },
   studio: {
     title: "Studio",
+    outputsEmpty: "I risultati dello Studio appariranno qui.",
+    outputSources: "Fonti: {{count}}",
+    open: "Apri",
+    deleteConfirm: "Eliminare questo risultato dello Studio? L'operazione non può essere annullata.",
     tileSummary: "Riepilogo",
     tilePresentation: "Presentazione",
     tilePodcast: "Podcast audio",
@@ -150,7 +154,7 @@ export const itIT = {
     focusLabel: "Focus (facoltativo)",
     focusPlaceholder: "Ad esempio i rischi, o solo i dati del 2025",
     generating: "Generazione in corso",
-    generated: "Salvato nelle note",
+    generated: "Salvato nello Studio",
     failed: "Impossibile generare",
     flashcardQuestion: "Domanda",
     flashcardAnswer: "Risposta",
@@ -262,6 +266,8 @@ export const itIT = {
     ask: "Chiedi",
   },
   notebooks: {
+    newNote: "Nuova nota",
+    notesEmptyHint: "Ancora nessuna nota. Salva una risposta della chat o scrivi una nuova nota.",
     title: "Quaderni",
     newNotebook: "Nuovo quaderno",
     searchPlaceholder: "Cerca quaderni...",

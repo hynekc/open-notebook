@@ -133,6 +133,10 @@ export const zhCN = {
   },
   studio: {
     title: "工作室",
+    outputsEmpty: "Studio 的输出将显示在这里。",
+    outputSources: "来源：{{count}}",
+    open: "打开",
+    deleteConfirm: "删除此 Studio 输出？此操作无法撤销。",
     tileSummary: "摘要",
     tilePresentation: "演示文稿",
     tilePodcast: "音频播客",
@@ -150,7 +154,7 @@ export const zhCN = {
     focusLabel: "重点（可选）",
     focusPlaceholder: "例如风险，或仅 2025 年的数据",
     generating: "正在生成",
-    generated: "已保存到笔记",
+    generated: "已保存到 Studio",
     failed: "生成失败",
     flashcardQuestion: "问题",
     flashcardAnswer: "答案",
@@ -262,6 +266,8 @@ export const zhCN = {
     ask: "提问",
   },
   notebooks: {
+    newNote: "新建笔记",
+    notesEmptyHint: "还没有笔记。保存一条聊天回答或写一条新笔记。",
     title: "笔记本",
     newNotebook: "创建笔记本",
     searchPlaceholder: "搜索笔记本...",

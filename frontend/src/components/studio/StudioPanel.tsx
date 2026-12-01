@@ -4,7 +4,6 @@ import { useMemo, useState } from 'react'
 import { FileText, GalleryVerticalEnd, Image as ImageIcon, Mic, Network, Presentation, type LucideIcon } from 'lucide-react'
 import type { SourceListResponse } from '@/lib/types/api'
 import type { ContextMode } from '@/lib/types/notebook-context'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useNotebookAccess } from '@/lib/hooks/use-sharing'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { cn } from '@/lib/utils'
@@ -45,14 +44,8 @@ export function StudioPanel({ notebookId, sources, sourceSelections }: StudioPan
   ]
 
   return (
-    <Card className="flex-shrink-0">
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
-          <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-teal" />
-          {t('studio.title')}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="grid grid-cols-2 gap-2">
+    <>
+      <div className="grid grid-cols-2 gap-2">
         {ready.map(({ id, icon: Icon, label }) => (
           <button
             key={id}
@@ -82,7 +75,7 @@ export function StudioPanel({ notebookId, sources, sourceSelections }: StudioPan
             </span>
           </div>
         ))}
-      </CardContent>
+      </div>
       <StudioGenerateDialog
         tile={tile}
         onClose={() => setTile(null)}
@@ -90,6 +83,6 @@ export function StudioPanel({ notebookId, sources, sourceSelections }: StudioPan
         sourceIds={sourceIds}
         sourceCount={sourceCount}
       />
-    </Card>
+    </>
   )
 }

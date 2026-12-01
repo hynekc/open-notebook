@@ -59,6 +59,8 @@ interface ChatPanelProps {
   emptyState?: ReactNode
   // Shown above the messages (e.g. the notebook title and summary)
   leading?: ReactNode
+  // Extra buttons in the header (e.g. new note, generate a note)
+  headerActions?: ReactNode
 }
 
 export function ChatPanel({
@@ -81,6 +83,7 @@ export function ChatPanel({
   notebookId,
   emptyState,
   leading,
+  headerActions,
 }: ChatPanelProps) {
   const { t } = useTranslation()
   const [sessionManagerOpen, setSessionManagerOpen] = useState(false)
@@ -113,11 +116,13 @@ export function ChatPanel({
     <>
     <Card className="flex flex-col h-full flex-1 overflow-hidden">
       <CardHeader className="pb-3 flex-shrink-0">
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
             <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-teal" />
             {title || (contextType === 'source' ? t('chat.chatWith', { name: t('navigation.sources') }) : t('chat.chatWith', { name: t('common.notebook') }))}
           </CardTitle>
+          <div className="flex items-center justify-end gap-2">
+          {headerActions}
           {onSelectSession && onCreateSession && onDeleteSession && (
             <Dialog open={sessionManagerOpen} onOpenChange={setSessionManagerOpen}>
               <Button
@@ -148,6 +153,7 @@ export function ChatPanel({
               </DialogContent>
             </Dialog>
           )}
+          </div>
         </div>
       </CardHeader>
       <CardContent className="flex-1 flex flex-col min-h-0 p-0">

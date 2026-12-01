@@ -133,6 +133,10 @@ export const jaJP = {
   },
   studio: {
     title: "スタジオ",
+    outputsEmpty: "Studio の出力はここに表示されます。",
+    outputSources: "ソース: {{count}}",
+    open: "開く",
+    deleteConfirm: "この Studio の出力を削除しますか？元に戻せません。",
     tileSummary: "要約",
     tilePresentation: "プレゼンテーション",
     tilePodcast: "音声ポッドキャスト",
@@ -150,7 +154,7 @@ export const jaJP = {
     focusLabel: "重点（任意）",
     focusPlaceholder: "例: リスク、または 2025 年のデータのみ",
     generating: "生成中",
-    generated: "ノートに保存しました",
+    generated: "Studio に保存しました",
     failed: "生成できませんでした",
     flashcardQuestion: "質問",
     flashcardAnswer: "答え",
@@ -262,6 +266,8 @@ export const jaJP = {
     ask: "質問",
   },
   notebooks: {
+    newNote: "新しいノート",
+    notesEmptyHint: "ノートはまだありません。チャットの回答を保存するか、新しいノートを書いてください。",
     title: "ノートブック",
     newNotebook: "新規ノートブック",
     searchPlaceholder: "ノートブックを検索...",

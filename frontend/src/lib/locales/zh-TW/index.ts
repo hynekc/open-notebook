@@ -133,6 +133,10 @@ export const zhTW = {
   },
   studio: {
     title: "工作室",
+    outputsEmpty: "Studio 的輸出會顯示在這裡。",
+    outputSources: "來源：{{count}}",
+    open: "開啟",
+    deleteConfirm: "刪除此 Studio 輸出？此動作無法復原。",
     tileSummary: "摘要",
     tilePresentation: "簡報",
     tilePodcast: "音訊播客",
@@ -150,7 +154,7 @@ export const zhTW = {
     focusLabel: "重點（選填）",
     focusPlaceholder: "例如風險，或僅 2025 年的數據",
     generating: "正在產生",
-    generated: "已儲存到筆記",
+    generated: "已儲存到 Studio",
     failed: "無法產生",
     flashcardQuestion: "問題",
     flashcardAnswer: "答案",
@@ -262,6 +266,8 @@ export const zhTW = {
     ask: "提問",
   },
   notebooks: {
+    newNote: "新增筆記",
+    notesEmptyHint: "還沒有筆記。儲存一則聊天回答或寫一則新筆記。",
     title: "筆記本",
     newNotebook: "新增筆記本",
     searchPlaceholder: "搜尋筆記本...",

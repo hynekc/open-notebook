@@ -136,6 +136,10 @@ export const deDE = {
   },
   studio: {
     title: "Studio",
+    outputsEmpty: "Studio-Ergebnisse erscheinen hier.",
+    outputSources: "Quellen: {{count}}",
+    open: "Öffnen",
+    deleteConfirm: "Dieses Studio-Ergebnis löschen? Das kann nicht rückgängig gemacht werden.",
     tileSummary: "Zusammenfassung",
     tilePresentation: "Präsentation",
     tilePodcast: "Audio-Podcast",
@@ -153,7 +157,7 @@ export const deDE = {
     focusLabel: "Schwerpunkt (optional)",
     focusPlaceholder: "Zum Beispiel die Risiken oder nur die Zahlen von 2025",
     generating: "Wird erstellt",
-    generated: "In Notizen gespeichert",
+    generated: "Im Studio gespeichert",
     failed: "Erstellung fehlgeschlagen",
     flashcardQuestion: "Frage",
     flashcardAnswer: "Antwort",
@@ -265,6 +269,8 @@ export const deDE = {
     ask: "Fragen",
   },
   notebooks: {
+    newNote: "Neue Notiz",
+    notesEmptyHint: "Noch keine Notizen. Speichern Sie eine Chat-Antwort oder schreiben Sie eine neue Notiz.",
     title: "Notebooks",
     newNotebook: "Neues Notebook",
     searchPlaceholder: "Notebooks suchen...",

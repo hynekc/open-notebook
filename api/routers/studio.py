@@ -7,7 +7,7 @@ and backups work without schema changes. Structured outputs (flashcards, mind
 map) keep a readable Markdown version for chat context and the data for the
 viewer in a fenced block:
 
-    <!-- open-notebook-studio:flashcards -->
+    <!-- open-notebook-studio:flashcards sources=3 -->
     ...readable Markdown...
     ```json open-notebook-studio
     {...}
@@ -156,11 +156,19 @@ def mindmap_markdown(node: dict, depth: int = 0) -> str:
     return "\n".join(lines)
 
 
-def studio_content(kind: str, readable: str, data: dict) -> str:
+def studio_marker(kind: str, source_count: Optional[int] = None) -> str:
+    """First line of a Studio note: its kind and how many sources it used."""
+    count = f" sources={source_count}" if source_count else ""
+    return f"<!-- {STUDIO_MARK}:{kind}{count} -->"
+
+
+def studio_content(
+    kind: str, readable: str, data: dict, source_count: Optional[int] = None
+) -> str:
     """Note content: marker, readable Markdown and the data for the viewer."""
     payload = json.dumps(data, ensure_ascii=False)
     return (
-        f"<!-- {STUDIO_MARK}:{kind} -->\n\n{readable}\n\n"
+        f"{studio_marker(kind, source_count)}\n\n{readable}\n\n"
         f"```json {STUDIO_MARK}\n{payload}\n```\n"
     )
 
@@ -175,6 +183,11 @@ async def generate_studio_output(notebook_id: str, request: StudioRequest):
         focus = (request.focus or "").strip()
         input_text = await _sources_text(
             notebook, request.source_ids, focus or None, progress_id
+        )
+        source_count = (
+            len(dict.fromkeys(request.source_ids))
+            if request.source_ids
+            else len(await notebook.get_sources())
         )
         prompt = PROMPTS[request.kind].format(count=request.count)
         if focus:
@@ -193,18 +206,20 @@ async def generate_studio_output(notebook_id: str, request: StudioRequest):
         try:
             if request.kind == "flashcards":
                 data = parse_flashcards(output)
-                content = studio_content(request.kind, flashcards_markdown(data), data)
+                content = studio_content(
+                    request.kind, flashcards_markdown(data), data, source_count
+                )
                 title = data["title"]
             elif request.kind == "mindmap":
                 data = parse_mindmap(output)
                 content = studio_content(
-                    request.kind, mindmap_markdown(data["root"]), data
+                    request.kind, mindmap_markdown(data["root"]), data, source_count
                 )
                 title = data["title"]
             else:
                 if not output:
                     raise ValueError("empty summary")
-                content = f"<!-- {STUDIO_MARK}:{request.kind} -->\n\n{output}\n"
+                content = f"{studio_marker(request.kind, source_count)}\n\n{output}\n"
                 title = await _generate_title(output, FALLBACK_TITLES[request.kind])
         except (ValueError, json.JSONDecodeError) as e:
             logger.warning(f"Studio {request.kind}: unusable model reply ({e})")

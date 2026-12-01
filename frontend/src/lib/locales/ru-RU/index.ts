@@ -133,6 +133,10 @@ export const ruRU = {
   },
   studio: {
     title: "Студия",
+    outputsEmpty: "Здесь появятся результаты Студии.",
+    outputSources: "Источников: {{count}}",
+    open: "Открыть",
+    deleteConfirm: "Удалить этот результат Студии? Это действие нельзя отменить.",
     tileSummary: "Сводка",
     tilePresentation: "Презентация",
     tilePodcast: "Аудиоподкаст",
@@ -150,7 +154,7 @@ export const ruRU = {
     focusLabel: "Акцент (необязательно)",
     focusPlaceholder: "Например риски или только данные за 2025 год",
     generating: "Создание",
-    generated: "Сохранено в заметки",
+    generated: "Сохранено в Студии",
     failed: "Не удалось создать",
     flashcardQuestion: "Вопрос",
     flashcardAnswer: "Ответ",
@@ -262,6 +266,8 @@ export const ruRU = {
     ask: "Запрос",
   },
   notebooks: {
+    newNote: "Новая заметка",
+    notesEmptyHint: "Заметок пока нет. Сохраните ответ из чата или напишите новую заметку.",
     title: "Блокноты",
     newNotebook: "Новый блокнот",
     searchPlaceholder: "Поиск блокнотов...",

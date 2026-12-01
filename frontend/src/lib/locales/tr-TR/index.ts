@@ -133,6 +133,10 @@ export const trTR = {
   },
   studio: {
     title: "Stüdyo",
+    outputsEmpty: "Stüdyo çıktıları burada görünecek.",
+    outputSources: "Kaynak: {{count}}",
+    open: "Aç",
+    deleteConfirm: "Bu Stüdyo çıktısı silinsin mi? Bu işlem geri alınamaz.",
     tileSummary: "Özet",
     tilePresentation: "Sunum",
     tilePodcast: "Sesli podcast",
@@ -150,7 +154,7 @@ export const trTR = {
     focusLabel: "Odak (isteğe bağlı)",
     focusPlaceholder: "Örneğin riskler veya yalnızca 2025 verileri",
     generating: "Üretiliyor",
-    generated: "Notlara kaydedildi",
+    generated: "Stüdyoya kaydedildi",
     failed: "Üretilemedi",
     flashcardQuestion: "Soru",
     flashcardAnswer: "Cevap",
@@ -262,6 +266,8 @@ export const trTR = {
     ask: "Sor",
   },
   notebooks: {
+    newNote: "Yeni not",
+    notesEmptyHint: "Henüz not yok. Bir sohbet yanıtını kaydedin veya yeni bir not yazın.",
     title: "Defterler",
     newNotebook: "Yeni Defter",
     searchPlaceholder: "Defterlerde ara...",

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useMemo, useRef, useCallback, useEffect } from 'react'
+import { useState, useMemo, useRef, useCallback, useEffect, type ReactNode } from 'react'
 import { SourceListResponse } from '@/lib/types/api'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -39,6 +39,8 @@ interface SourcesColumnProps {
   hasNextPage?: boolean
   isFetchingNextPage?: boolean
   fetchNextPage?: () => void
+  /** Shown above the sources (the notebook notes) */
+  notesSection?: ReactNode
 }
 
 export function SourcesColumn({
@@ -52,6 +54,7 @@ export function SourcesColumn({
   hasNextPage,
   isFetchingNextPage,
   fetchNextPage,
+  notesSection,
 }: SourcesColumnProps) {
   const { t } = useTranslation()
   const [dropdownOpen, setDropdownOpen] = useState(false)
@@ -220,6 +223,7 @@ export function SourcesColumn({
           </CardHeader>
 
           <CardContent ref={scrollContainerRef} className="flex-1 overflow-y-auto min-h-0">
+            {notesSection}
             {isLoading ? (
               <div className="flex items-center justify-center py-8">
                 <LoadingSpinner />

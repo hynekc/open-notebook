@@ -133,6 +133,10 @@ export const bnIN = {
   },
   studio: {
     title: "স্টুডিও",
+    outputsEmpty: "স্টুডিওর আউটপুট এখানে দেখাবে।",
+    outputSources: "উৎস: {{count}}",
+    open: "খুলুন",
+    deleteConfirm: "স্টুডিওর এই আউটপুট মুছবেন? এটি আর ফেরানো যাবে না।",
     tileSummary: "সারাংশ",
     tilePresentation: "উপস্থাপনা",
     tilePodcast: "অডিও পডকাস্ট",
@@ -150,7 +154,7 @@ export const bnIN = {
     focusLabel: "ফোকাস (ঐচ্ছিক)",
     focusPlaceholder: "যেমন ঝুঁকি, বা শুধু ২০২৫ সালের তথ্য",
     generating: "তৈরি হচ্ছে",
-    generated: "নোটে সংরক্ষিত",
+    generated: "স্টুডিওতে সংরক্ষিত",
     failed: "তৈরি করা যায়নি",
     flashcardQuestion: "প্রশ্ন",
     flashcardAnswer: "উত্তর",
@@ -262,6 +266,8 @@ export const bnIN = {
     ask: "জিজ্ঞাসা",
   },
   notebooks: {
+    newNote: "নতুন নোট",
+    notesEmptyHint: "এখনও কোনো নোট নেই। চ্যাটের একটি উত্তর সংরক্ষণ করুন বা নতুন নোট লিখুন।",
     title: "নোটবুকগুলি",
     newNotebook: "নতুন নোটবুক",
     searchPlaceholder: "নোটবুক অনুসন্ধান...",

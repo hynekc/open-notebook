@@ -133,6 +133,10 @@ export const esES = {
   },
   studio: {
     title: "Studio",
+    outputsEmpty: "Los resultados del Studio aparecerán aquí.",
+    outputSources: "Fuentes: {{count}}",
+    open: "Abrir",
+    deleteConfirm: "¿Eliminar este resultado del Studio? No se puede deshacer.",
     tileSummary: "Resumen",
     tilePresentation: "Presentación",
     tilePodcast: "Pódcast de audio",
@@ -150,7 +154,7 @@ export const esES = {
     focusLabel: "Enfoque (opcional)",
     focusPlaceholder: "Por ejemplo los riesgos, o solo las cifras de 2025",
     generating: "Generando",
-    generated: "Guardado en notas",
+    generated: "Guardado en Studio",
     failed: "No se pudo generar",
     flashcardQuestion: "Pregunta",
     flashcardAnswer: "Respuesta",
@@ -262,6 +266,8 @@ export const esES = {
     ask: "Preguntar",
   },
   notebooks: {
+    newNote: "Nueva nota",
+    notesEmptyHint: "Aún no hay notas. Guarda una respuesta del chat o escribe una nota nueva.",
     title: "Cuadernos",
     newNotebook: "Nuevo cuaderno",
     searchPlaceholder: "Buscar cuadernos...",

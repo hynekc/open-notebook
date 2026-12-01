@@ -133,6 +133,10 @@ export const ptBR = {
   },
   studio: {
     title: "Studio",
+    outputsEmpty: "Os resultados do Studio aparecerão aqui.",
+    outputSources: "Fontes: {{count}}",
+    open: "Abrir",
+    deleteConfirm: "Excluir este resultado do Studio? Não é possível desfazer.",
     tileSummary: "Resumo",
     tilePresentation: "Apresentação",
     tilePodcast: "Podcast em áudio",
@@ -150,7 +154,7 @@ export const ptBR = {
     focusLabel: "Foco (opcional)",
     focusPlaceholder: "Por exemplo os riscos, ou só os números de 2025",
     generating: "Gerando",
-    generated: "Salvo nas notas",
+    generated: "Salvo no Studio",
     failed: "Não foi possível gerar",
     flashcardQuestion: "Pergunta",
     flashcardAnswer: "Resposta",
@@ -262,6 +266,8 @@ export const ptBR = {
     ask: "Perguntar",
   },
   notebooks: {
+    newNote: "Nova nota",
+    notesEmptyHint: "Ainda não há notas. Salve uma resposta do chat ou escreva uma nova nota.",
     title: "Cadernos",
     newNotebook: "Novo Caderno",
     searchPlaceholder: "Buscar cadernos...",

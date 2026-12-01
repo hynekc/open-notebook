@@ -11,6 +11,7 @@ import { ContextSelections } from '../[id]/page'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { SourceListResponse } from '@/lib/types/api'
 import { NotebookGuide } from './NotebookGuide'
+import { NoteActions } from './NoteActions'
 
 interface ChatColumnProps {
   notebookId: string
@@ -111,6 +112,7 @@ export function ChatColumn({ notebookId, contextSelections, sources, sourcesLoad
       loadingSessions={chat.loadingSessions}
       notebookContextStats={contextStats}
       notebookId={notebookId}
+      headerActions={<NoteActions notebookId={notebookId} sources={sources} />}
       leading={
         <NotebookGuide
           notebookId={notebookId}

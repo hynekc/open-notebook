@@ -95,7 +95,7 @@ def test_flashcards_note_has_readable_text_and_data(client, mocks):
     body = response.json()
     assert body["title"] == "Kartičky o rybnících"
     content = body["content"]
-    assert content.startswith("<!-- open-notebook-studio:flashcards -->")
+    assert content.startswith("<!-- open-notebook-studio:flashcards sources=1 -->")
     assert "- **Rožmberk?** — Největší rybník." in content
     match = re.search(r"```json open-notebook-studio\n(.*)\n```", content, re.S)
     assert match
@@ -125,7 +125,7 @@ def test_summary_with_focus_gets_title(client, mocks):
     assert response.status_code == 200
     assert response.json()["title"] == "Rybníky v kostce"
     assert response.json()["content"].startswith(
-        "<!-- open-notebook-studio:summary_brief -->"
+        "<!-- open-notebook-studio:summary_brief sources=1 -->"
     )
     assert calls[0]["prompt"].endswith("Focus on: historie")
 

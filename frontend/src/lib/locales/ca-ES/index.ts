@@ -133,6 +133,10 @@ export const caES = {
   },
   studio: {
     title: "Estudi",
+    outputsEmpty: "Els resultats de l'Studio apareixeran aquí.",
+    outputSources: "Fonts: {{count}}",
+    open: "Obre",
+    deleteConfirm: "Voleu suprimir aquest resultat de l'Studio? No es pot desfer.",
     tileSummary: "Resum",
     tilePresentation: "Presentació",
     tilePodcast: "Pòdcast d'àudio",
@@ -150,7 +154,7 @@ export const caES = {
     focusLabel: "Enfocament (opcional)",
     focusPlaceholder: "Per exemple els riscos, o només les xifres del 2025",
     generating: "Generant",
-    generated: "Desat a les notes",
+    generated: "Desat a l'Studio",
     failed: "No s'ha pogut generar",
     flashcardQuestion: "Pregunta",
     flashcardAnswer: "Resposta",
@@ -262,6 +266,8 @@ export const caES = {
     ask: "Pregunta",
   },
   notebooks: {
+    newNote: "Nova nota",
+    notesEmptyHint: "Encara no hi ha notes. Deseu una resposta del xat o escriviu una nota nova.",
     title: "Quaderns",
     newNotebook: "Quadern nou",
     searchPlaceholder: "Cerca quaderns...",

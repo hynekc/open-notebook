@@ -133,6 +133,10 @@ export const csCZ = {
   },
   studio: {
     title: "Studio",
+    outputsEmpty: "Výstupy ze Studia se zobrazí tady.",
+    outputSources: "Zdrojů: {{count}}",
+    open: "Otevřít",
+    deleteConfirm: "Smazat tento výstup Studia? Akci nelze vrátit.",
     tileSummary: "Shrnutí",
     tilePresentation: "Prezentace",
     tilePodcast: "Audio podcast",
@@ -150,7 +154,7 @@ export const csCZ = {
     focusLabel: "Zaměření (nepovinné)",
     focusPlaceholder: "Například rizika, nebo jen údaje za rok 2025",
     generating: "Generuji",
-    generated: "Uloženo do poznámek",
+    generated: "Uloženo do Studia",
     failed: "Nepodařilo se vygenerovat",
     flashcardQuestion: "Otázka",
     flashcardAnswer: "Odpověď",
@@ -262,6 +266,8 @@ export const csCZ = {
     ask: "Zeptat se",
   },
   notebooks: {
+    newNote: "Nová poznámka",
+    notesEmptyHint: "Zatím žádné poznámky. Uložte odpověď z chatu nebo napište novou.",
     title: "Sešity",
     newNotebook: "Nový sešit",
     searchPlaceholder: "Hledat v sešitech...",
