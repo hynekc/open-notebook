@@ -31,6 +31,8 @@ services:
   pristup:
     build:
       context: ./pristup
+      labels:
+        open-notebook.commit: "${ON_COMMIT:-neznamy}"
     image: open-notebook-pristup:local
     container_name: on-pristup
     user: "${ON_UID:-1000}:${ON_GID:-1000}"

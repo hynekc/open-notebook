@@ -196,6 +196,9 @@ services:
       context: ../..
       dockerfile: Dockerfile
       target: runtime
+      # Commit, ze kterého image vznikl (nastavuje aktualizovat.sh)
+      labels:
+        open-notebook.commit: "${ON_COMMIT:-neznamy}"
     image: open-notebook-cs:${ON_IMAGE_TAG:-local}
     container_name: on-app
     ports:

@@ -52,49 +52,37 @@ Pokud nová verze přidala texty do `frontend/src/lib/locales/en-US/index.ts`, d
 
 ## 2. Server: nasazení
 
-**Stroj:** spark-host · **Složka:** `/home/user/open-notebook` · **Terminál:** SSH
+Skript `aktualizovat.sh` udělá vše v jednom běhu a v tomto pořadí: stáhne novou verzi (`git pull`), sestaví image (Open Notebook a v režimu více uživatelů i službu přístup), spustí kontejnery znovu a ověří, že v nich běží právě stažený commit. Commit zapíše do image jako štítek `open-notebook.commit`. Při jakékoli chybě skončí řádkem `AKTUALIZACE_CHYBA`.
 
-```bash
-cd /home/user/open-notebook && git pull && git log -1 --format='%h %an %s'
-```
-
-**Očekávaný výstup:** poslední commit z části 1.
+**Stroj:** spark-host · **Složka:** `/home/user/open-notebook/deploy/spark` · **Terminál:** SSH
 
 ```bash
 sudo -v
 ```
 
-Sestavení obou image na pozadí (10–25 minut):
-
 ```bash
-cd /home/user/open-notebook/deploy/spark && nohup sh -c 'sudo -n docker compose build open_notebook pristup' > /home/user/open-notebook-data/build.log 2>&1 & echo "PID: $!"
+cd /home/user/open-notebook/deploy/spark && git pull --ff-only && nohup ./aktualizovat.sh > /home/user/open-notebook-data/aktualizace.log 2>&1 & echo "PID: $!"
 ```
 
-Jestli build ještě běží:
+**Očekávaný výstup:** `PID: <číslo>`. Sestavení trvá obvykle 5–25 minut.
+
+Průběh (opakujte, dokud poslední řádek nezačíná `AKTUALIZACE_`):
 
 ```bash
-pgrep -f "docker compose build" > /dev/null && echo BEZI || echo DOBEHLO
+tail -3 /home/user/open-notebook-data/aktualizace.log
 ```
 
-Jestli se podařil (až předchozí příkaz vypíše `DOBEHLO`):
+**Úspěch:** poslední řádek `AKTUALIZACE_OK <commit>`, nad ním `on-app běží s verzí <commit>` (a `on-pristup běží s verzí <commit>`). Při `AKTUALIZACE_CHYBA` pošlete výstup:
 
 ```bash
-tail -5 /home/user/open-notebook-data/build.log
+tail -40 /home/user/open-notebook-data/aktualizace.log
 ```
 
-**Úspěch:** `open_notebook  Built` a `pristup  Built`. Při `ERROR` nebo `failed to solve` pošlete výstup tohoto příkazu:
+Kterou verzi kontejner právě běží, ukáže kdykoli:
 
 ```bash
-tail -40 /home/user/open-notebook-data/build.log
+sudo docker inspect -f '{{index .Config.Labels "open-notebook.commit"}}' on-app
 ```
-
-Spuštění nové verze (modely vLLM poběží dál):
-
-```bash
-cd /home/user/open-notebook/deploy/spark && sudo docker compose up -d && sleep 60 && sudo docker compose ps --format 'table {{.Name}}\t{{.Status}}'
-```
-
-**Očekávaný výstup:** všechny kontejnery `Up …`.
 
 <a id="kontrola-pravidel"></a>
 ### Kontrola pravidel na běžícím serveru
