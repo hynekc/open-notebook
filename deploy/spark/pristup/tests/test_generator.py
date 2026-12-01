@@ -6,6 +6,7 @@ Autor: Hynek Cihlář (Bc. Hynek Cihlář)
 from __future__ import annotations
 
 import importlib.util
+import os
 import re
 from pathlib import Path
 
@@ -128,3 +129,24 @@ def test_dex_pouziva_vzhled_open_notebooku() -> None:
     konfigurace = json.loads(generator.dex_yaml(ucty, env).split("\n", 1)[1])
     assert konfigurace["frontend"]["dir"] == "/srv/dex/web"
     assert konfigurace["frontend"]["theme"] == "opennotebook"
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "geteuid") or os.geteuid() != 0, reason="jen pod rootem"
+)
+def test_pod_rootem_preda_soubory_uzivateli_dexu(tmp_path) -> None:
+    # aktualizovat.sh běží přes sudo: dex.yaml (0600) musí patřit ON_UID,
+    # jinak ho Dex nepřečte a dokola se restartuje
+    soubor = tmp_path / "dex.yaml"
+    soubor.write_text("x")
+    os.chmod(soubor, 0o600)
+    web = tmp_path / "dex-web" / "themes"
+    web.mkdir(parents=True)
+    (web / "styles.css").write_text("x")
+    generator.predej_vlastnikovi(
+        [soubor, tmp_path / "dex-web", tmp_path / "chybi"],
+        {"ON_UID": "1001", "ON_GID": "1002"},
+    )
+    for cesta in (soubor, web, web / "styles.css"):
+        assert (cesta.stat().st_uid, cesta.stat().st_gid) == (1001, 1002)
+    assert soubor.stat().st_mode & 0o777 == 0o600

@@ -397,6 +397,25 @@ def zapis(soubor: Path, obsah: str, nanecisto: bool) -> None:
     print(f"  zapsáno: {soubor}")
 
 
+def predej_vlastnikovi(cesty: list[Path], env: dict[str, str]) -> None:
+    """Spuštěno jako root (např. přes sudo v aktualizovat.sh): soubory předá
+    uživateli ON_UID/ON_GID, pod kterým běží Dex – jinak by dex.yaml s právy
+    0600 nepřečetl a Dex by se dokola restartoval."""
+    if os.geteuid() != 0:
+        return
+    uid = int(env.get("ON_UID") or 1000)
+    gid = int(env.get("ON_GID") or 1000)
+    for cesta in cesty:
+        if not cesta.exists():
+            continue
+        os.chown(cesta, uid, gid, follow_symlinks=False)
+        if cesta.is_dir():
+            for koren, slozky, soubory in os.walk(cesta):
+                for jmeno in slozky + soubory:
+                    os.chown(Path(koren) / jmeno, uid, gid, follow_symlinks=False)
+    print(f"  vlastník souborů: {uid}:{gid}")
+
+
 def main() -> int:
     skript_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(
@@ -455,8 +474,17 @@ def main() -> int:
             if not slozka.exists():
                 slozka.mkdir(parents=True)
                 print(f"  vytvořena složka: {slozka}")
+            predej_vlastnikovi(
+                [
+                    vystup / "nginx.conf",
+                    vystup / "dex.yaml",
+                    vystup / "dex-web",
+                    slozka,
+                ],
+                env,
+            )
             uid = str(os.getuid())
-            if uid != env.get("ON_UID", "1000"):
+            if uid != "0" and uid != env.get("ON_UID", "1000"):
                 print(
                     f"  POZOR: běžíte pod UID {uid}, Dex a služba přístup běží pod UID "
                     f"{env.get('ON_UID', '1000')} – doplňte do .env ON_UID={uid} a ON_GID={os.getgid()}"

@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The DGX Spark deployment lives in `deploy/spark`, and every site-specific value (host names, domains, IP addresses, paths, secrets) comes only from the git-ignored `.env`: the compose files no longer carry local defaults and stop with a clear message when a value is missing
 
 ### Fixed
+- **Sign-in server kept restarting after a server update** (multi-user deployment): `aktualizovat.sh` runs under `sudo`, so the configuration generator wrote `dex.yaml` (mode 0600) as root and Dex, running as `ON_UID`, could not read it (`permission denied`, nginx answered 502). Run as root, the generator now hands its files to `ON_UID`/`ON_GID` from `.env`
 - **Accented Latin letters use the app's fonts.** The three web fonts loaded only their `latin` subset, so letters such as ř, ě, ł or ş were drawn in a fallback font; they now also load `latin-ext`
 - **A browser that reports only a base language gets its translation.** `cs`, `pl` or `pt` now select `cs-CZ`, `pl-PL` or `pt-BR` instead of falling back to English
 - The **Delete Configuration** dialog's model migration texts (*Migrate models to*, *Migrate & Delete*, *Delete with Models*) go through the translations
