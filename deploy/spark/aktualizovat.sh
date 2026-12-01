@@ -11,6 +11,7 @@
 # Konec logu: AKTUALIZACE_OK <commit> nebo AKTUALIZACE_CHYBA.
 
 set -Eeuo pipefail
+export GIT_PAGER=cat PAGER=cat
 trap 'echo "AKTUALIZACE_CHYBA (řádek $LINENO: $BASH_COMMAND)"' ERR
 
 cd "$(dirname "$(readlink -f "$0")")"
@@ -23,10 +24,10 @@ sudo -n true 2>/dev/null || {
 }
 
 echo "$(cas) stahuji novou verzi"
-git pull --ff-only
-ON_COMMIT=$(git rev-parse --short HEAD)
+git --no-pager pull --ff-only
+ON_COMMIT=$(git --no-pager rev-parse --short HEAD)
 export ON_COMMIT
-echo "$(cas) verze $ON_COMMIT: $(git log -1 --format=%s)"
+echo "$(cas) verze $ON_COMMIT: $(git --no-pager log -1 --format=%s)"
 
 SLUZBY=$(sudo -n env ON_COMMIT="$ON_COMMIT" docker compose config --services)
 CILE=(open_notebook)

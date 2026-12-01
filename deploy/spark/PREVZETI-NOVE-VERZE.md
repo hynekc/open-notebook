@@ -60,8 +60,16 @@ Skript `aktualizovat.sh` udělá vše v jednom běhu a v tomto pořadí: stáhne
 sudo -v
 ```
 
+Stažení skriptu v popředí (při prvním použití nebo když se skript změnil):
+
 ```bash
-cd /home/user/open-notebook/deploy/spark && git pull --ff-only && nohup ./aktualizovat.sh > /home/user/open-notebook-data/aktualizace.log 2>&1 & echo "PID: $!"
+cd /home/user/open-notebook && git --no-pager pull --ff-only
+```
+
+Spuštění na pozadí. Na pozadí se spouští jen samotný skript: příkaz `git` v řetězci za `&` by se zastavil (`Stopped`), protože na pozadí nesmí číst z terminálu.
+
+```bash
+cd /home/user/open-notebook/deploy/spark && nohup ./aktualizovat.sh > /home/user/open-notebook-data/aktualizace.log 2>&1 &
 ```
 
 **Očekávaný výstup:** `PID: <číslo>`. Sestavení trvá obvykle 5–25 minut.
