@@ -12,6 +12,12 @@ import { CreateNotebookDialog } from '@/components/notebooks/CreateNotebookDialo
 import { Input } from '@/components/ui/input'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { useNotebookViewStore } from '@/lib/stores/notebook-view-store'
+import {
+  NotebookScopeTabs,
+  filterByScope,
+  type NotebookScope,
+} from '@/components/sharing/NotebookScopeTabs'
+import { useNotebookAccessMap } from '@/lib/hooks/use-sharing'
 
 export default function NotebooksPage() {
   const { t } = useTranslation()
@@ -19,8 +25,16 @@ export default function NotebooksPage() {
   const [searchTerm, setSearchTerm] = useState('')
   const viewMode = useNotebookViewStore((state) => state.viewMode)
   const setViewMode = useNotebookViewStore((state) => state.setViewMode)
-  const { data: notebooks, isLoading, refetch } = useNotebooks(false)
-  const { data: archivedNotebooks } = useNotebooks(true)
+  const { data: allActive, isLoading, refetch } = useNotebooks(false)
+  const { data: allArchived } = useNotebooks(true)
+  // Per-user spaces: All / My notebooks / Shared with me
+  const [scope, setScope] = useState<NotebookScope>('all')
+  const { data: accessMap } = useNotebookAccessMap()
+  const notebooks = useMemo(() => filterByScope(allActive, scope, accessMap), [allActive, scope, accessMap])
+  const archivedNotebooks = useMemo(
+    () => filterByScope(allArchived, scope, accessMap),
+    [allArchived, scope, accessMap]
+  )
 
   const normalizedQuery = searchTerm.trim().toLowerCase()
 
@@ -58,6 +72,7 @@ export default function NotebooksPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <h1 className="font-display text-2xl font-bold tracking-tight">{t('notebooks.title')}</h1>
+            <NotebookScopeTabs value={scope} onChange={setScope} />
             <Button variant="outline" size="sm" onClick={() => refetch()}>
               <RefreshCw className="h-4 w-4" />
             </Button>

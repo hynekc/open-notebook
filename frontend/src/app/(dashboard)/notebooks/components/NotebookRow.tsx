@@ -18,6 +18,7 @@ import { NotebookDeleteDialog } from './NotebookDeleteDialog'
 import { useState } from 'react'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { getDateLocale } from '@/lib/utils/date-locale'
+import { NotebookAccessBadge } from '@/components/sharing/NotebookAccessBadge'
 
 interface NotebookRowProps {
   notebook: NotebookResponse
@@ -74,6 +75,7 @@ export function NotebookRow({ notebook }: NotebookRowProps) {
         </div>
 
         <div className="flex items-center gap-3 shrink-0 text-xs text-muted-foreground">
+          <NotebookAccessBadge notebookId={notebook.id} />
           <span className="flex items-center gap-1">
             <FileText className="h-3 w-3" />
             <span>{notebook.source_count}</span>

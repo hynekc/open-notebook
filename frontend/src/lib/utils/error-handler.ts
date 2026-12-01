@@ -44,6 +44,11 @@ export const ERROR_MAP: Record<string, string> = {
   "The search engine did not answer in time": "apiErrors.webSearchTimeout",
   "The search engine refused the request": "apiErrors.webSearchRefused",
   "Web search is not configured": "apiErrors.webSearchNotConfigured",
+  // Access service (per-user spaces and sharing)
+  "No Open Notebook account for": "apiErrors.noAccount",
+  "Insufficient permissions": "apiErrors.insufficientPermissions",
+  "Only an administrator can do this": "apiErrors.adminOnly",
+  "This API endpoint is not enabled by the access rules": "apiErrors.endpointNotEnabled",
 };
 
 /**

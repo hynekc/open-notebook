@@ -19,6 +19,7 @@ import { NotebookDeleteDialog } from './NotebookDeleteDialog'
 import { useState } from 'react'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { getDateLocale } from '@/lib/utils/date-locale'
+import { NotebookAccessBadge } from '@/components/sharing/NotebookAccessBadge'
 interface NotebookCardProps {
   notebook: NotebookResponse
 }
@@ -133,6 +134,7 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
                 <StickyNote className="h-3 w-3" />
                 <span>{notebook.note_count}</span>
               </span>
+              <NotebookAccessBadge notebookId={notebook.id} className="ml-auto" />
             </div>
           </CardContent>
       </Card>

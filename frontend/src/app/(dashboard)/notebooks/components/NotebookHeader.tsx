@@ -11,6 +11,8 @@ import { formatDistanceToNow } from 'date-fns'
 import { getDateLocale } from '@/lib/utils/date-locale'
 import { InlineEdit } from '@/components/common/InlineEdit'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { ShareNotebookButton } from '@/components/sharing/ShareNotebookButton'
+import { useNotebookAccess } from '@/lib/hooks/use-sharing'
 
 interface NotebookHeaderProps {
   notebook: NotebookResponse
@@ -22,6 +24,9 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   
   const updateNotebook = useUpdateNotebook()
+  // With per-user spaces only the owner may delete; single-user installs have no access info
+  const access = useNotebookAccess(notebook.id)
+  const canDelete = !access || access.role === 'vlastnik'
 
   const handleUpdateName = async (name: string) => {
     if (!name || name === notebook.name) return
@@ -68,6 +73,7 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
               )}
             </div>
             <div className="flex gap-2">
+              <ShareNotebookButton notebookId={notebook.id} notebookName={notebook.name} />
               <Button
                 variant="outline"
                 size="sm"
@@ -85,15 +91,17 @@ export function NotebookHeader({ notebook }: NotebookHeaderProps) {
                   </>
                 )}
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setShowDeleteDialog(true)}
-                className="text-destructive hover:text-destructive"
-              >
-                <Trash2 className="h-4 w-4 mr-2" />
-                {t('common.delete')}
-              </Button>
+              {canDelete && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowDeleteDialog(true)}
+                  className="text-destructive hover:text-destructive"
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  {t('common.delete')}
+                </Button>
+              )}
             </div>
           </div>
 

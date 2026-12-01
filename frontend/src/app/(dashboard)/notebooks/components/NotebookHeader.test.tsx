@@ -5,6 +5,10 @@ import { NotebookHeader } from './NotebookHeader'
 
 const mutateAsync = vi.fn()
 
+vi.mock('@/lib/hooks/use-sharing', () => ({
+  useNotebookAccess: () => undefined,
+}))
+
 vi.mock('@/lib/hooks/use-notebooks', () => ({
   useUpdateNotebook: () => ({ mutateAsync, mutate: vi.fn() }),
 }))
