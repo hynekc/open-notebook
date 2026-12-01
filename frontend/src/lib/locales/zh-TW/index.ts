@@ -133,6 +133,7 @@ export const zhTW = {
   },
   studio: {
     title: "工作室",
+    backgroundHint: "輸出會在背景產生並顯示在 Studio 中；在此期間你可以繼續工作。",
     outputsEmpty: "Studio 的輸出會顯示在這裡。",
     outputSources: "來源：{{count}}",
     open: "開啟",

@@ -133,6 +133,7 @@ export const zhCN = {
   },
   studio: {
     title: "工作室",
+    backgroundHint: "输出会在后台生成并显示在 Studio 中；在此期间你可以继续工作。",
     outputsEmpty: "Studio 的输出将显示在这里。",
     outputSources: "来源：{{count}}",
     open: "打开",

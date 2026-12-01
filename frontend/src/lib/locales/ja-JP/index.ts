@@ -133,6 +133,7 @@ export const jaJP = {
   },
   studio: {
     title: "スタジオ",
+    backgroundHint: "出力はバックグラウンドで生成され、Studio に表示されます。その間も作業を続けられます。",
     outputsEmpty: "Studio の出力はここに表示されます。",
     outputSources: "ソース: {{count}}",
     open: "開く",

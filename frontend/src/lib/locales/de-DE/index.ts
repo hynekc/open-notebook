@@ -136,6 +136,7 @@ export const deDE = {
   },
   studio: {
     title: "Studio",
+    backgroundHint: "Das Ergebnis wird im Hintergrund erstellt und erscheint im Studio; Sie können währenddessen weiterarbeiten.",
     outputsEmpty: "Studio-Ergebnisse erscheinen hier.",
     outputSources: "Quellen: {{count}}",
     open: "Öffnen",

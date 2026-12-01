@@ -133,6 +133,7 @@ export const plPL = {
   },
   studio: {
     title: "Studio",
+    backgroundHint: "Wynik powstaje w tle i pojawi się w Studiu; w tym czasie możesz dalej pracować.",
     outputsEmpty: "Tutaj pojawią się wyniki ze Studia.",
     outputSources: "Źródła: {{count}}",
     open: "Otwórz",

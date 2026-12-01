@@ -133,6 +133,7 @@ export const bnIN = {
   },
   studio: {
     title: "স্টুডিও",
+    backgroundHint: "আউটপুট পটভূমিতে তৈরি হয় এবং স্টুডিওতে দেখা যায়; এর মধ্যে আপনি কাজ চালিয়ে যেতে পারেন।",
     outputsEmpty: "স্টুডিওর আউটপুট এখানে দেখাবে।",
     outputSources: "উৎস: {{count}}",
     open: "খুলুন",

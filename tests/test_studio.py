@@ -75,18 +75,19 @@ def mocks():
         patch("api.routers.notes.Notebook.get", AsyncMock(return_value=notebook)),
         patch("api.routers.studio.Note", side_effect=make_note),
         patch("open_notebook.graphs.prompt.graph", graph),
+        patch("api.routers.studio._ask_model", AsyncMock()) as ask,
     ):
         yield SimpleNamespace(
-            notebook=notebook, note=note, graph=graph, title_graph=title_graph
+            notebook=notebook,
+            note=note,
+            graph=graph,
+            title_graph=title_graph,
+            ask=ask,
         )
 
 
 def test_flashcards_note_has_readable_text_and_data(client, mocks):
-    mocks.graph.ainvoke = AsyncMock(
-        return_value={
-            "output": '{"title": "Kartičky o rybnících", "cards": [{"front": "Rožmberk?", "back": "Největší rybník."}]}'
-        }
-    )
+    mocks.ask.return_value = '{"title": "Kartičky o rybnících", "cards": [{"front": "Rožmberk?", "back": "Největší rybník."}]}'
     response = client.post(
         "/api/notebooks/notebook:1/studio",
         json={"kind": "flashcards", "count": 10, "progress_id": "studio-test-1"},
@@ -101,23 +102,17 @@ def test_flashcards_note_has_readable_text_and_data(client, mocks):
     assert match
     data = json.loads(match.group(1))
     assert data["cards"][0]["back"] == "Největší rybník."
-    prompt = mocks.graph.ainvoke.call_args.args[0]["prompt"]
-    assert "Create 10 study flashcards" in prompt
+    sources_text, task = mocks.ask.call_args.args
+    assert sources_text.startswith("# Rybníky")
+    assert "Create 10 study flashcards" in task
     mocks.note.add_to_notebook.assert_awaited_with("notebook:1")
     progress = client.get("/api/notes/generate/progress/studio-test-1").json()
     assert progress["stage"] == "done"
 
 
 def test_summary_with_focus_gets_title(client, mocks):
-    calls = []
-
-    async def invoke(state, *args, **kwargs):
-        calls.append(state)
-        if "Write a short title" in state["prompt"]:
-            return {"output": "Rybníky v kostce"}
-        return {"output": "Shrnutí **Rožmberku**."}
-
-    mocks.graph.ainvoke = AsyncMock(side_effect=invoke)
+    mocks.ask.return_value = "Shrnutí **Rožmberku**."
+    mocks.graph.ainvoke = AsyncMock(return_value={"output": "Rybníky v kostce"})
     response = client.post(
         "/api/notebooks/notebook:1/studio",
         json={"kind": "summary_brief", "focus": "historie"},
@@ -127,11 +122,11 @@ def test_summary_with_focus_gets_title(client, mocks):
     assert response.json()["content"].startswith(
         "<!-- open-notebook-studio:summary_brief sources=1 -->"
     )
-    assert calls[0]["prompt"].endswith("Focus on: historie")
+    assert mocks.ask.call_args.args[1].endswith("Focus on: historie")
 
 
 def test_unusable_reply_is_502_and_unknown_kind_422(client, mocks):
-    mocks.graph.ainvoke = AsyncMock(return_value={"output": "Nevím."})
+    mocks.ask.return_value = "Nevím."
     assert (
         client.post(
             "/api/notebooks/notebook:1/studio", json={"kind": "mindmap"}
@@ -144,3 +139,43 @@ def test_unusable_reply_is_502_and_unknown_kind_422(client, mocks):
         ).status_code
         == 422
     )
+
+
+def test_studio_reads_less_and_same_sources_give_same_text(client, mocks, monkeypatch):
+    monkeypatch.setenv("OPEN_NOTEBOOK_STUDIO_MAX_CHARS", "200")
+    mocks.notebook.get_sources = AsyncMock(
+        return_value=[
+            SimpleNamespace(
+                id="source:a", title="Rybníky", full_text="Rožmberk. " * 100
+            ),
+            SimpleNamespace(id="source:b", title="Lesy", full_text="Šumava. " * 100),
+        ]
+    )
+    mocks.ask.return_value = '{"title": "Mapa", "root": {"label": "Krajina", "children": [{"label": "Rybníky"}]}}'
+    for kind in ("mindmap", "mindmap"):
+        assert (
+            client.post(
+                "/api/notebooks/notebook:1/studio", json={"kind": kind}
+            ).status_code
+            == 200
+        )
+    first, second = (call.args[0] for call in mocks.ask.call_args_list)
+    assert len(first) <= 200
+    assert first == second  # stejný text = model ho může vzít z mezipaměti
+
+
+def test_ask_model_puts_sources_first():
+    from api.routers import studio
+
+    model = MagicMock()
+    model.ainvoke = AsyncMock(return_value=SimpleNamespace(content="Hotovo"))
+    with patch(
+        "api.routers.studio.provision_langchain_model", AsyncMock(return_value=model)
+    ):
+        import asyncio
+
+        assert asyncio.run(studio._ask_model("# Rybníky\n\nText", "Úkol")) == "Hotovo"
+    system, human = model.ainvoke.call_args.args[0]
+    assert system.content.startswith(studio.SOURCES_INTRO)
+    assert system.content.endswith("# Rybníky\n\nText")
+    assert human.content == "Úkol"

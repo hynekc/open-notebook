@@ -133,6 +133,7 @@ export const esES = {
   },
   studio: {
     title: "Studio",
+    backgroundHint: "El resultado se genera en segundo plano y aparece en Studio; mientras tanto puedes seguir trabajando.",
     outputsEmpty: "Los resultados del Studio aparecerán aquí.",
     outputSources: "Fuentes: {{count}}",
     open: "Abrir",

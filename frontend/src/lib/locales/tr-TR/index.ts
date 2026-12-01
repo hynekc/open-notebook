@@ -133,6 +133,7 @@ export const trTR = {
   },
   studio: {
     title: "Stüdyo",
+    backgroundHint: "Çıktı arka planda oluşturulur ve Stüdyo'da görünür; bu sırada çalışmaya devam edebilirsiniz.",
     outputsEmpty: "Stüdyo çıktıları burada görünecek.",
     outputSources: "Kaynak: {{count}}",
     open: "Aç",

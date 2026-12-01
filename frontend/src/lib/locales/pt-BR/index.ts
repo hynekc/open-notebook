@@ -133,6 +133,7 @@ export const ptBR = {
   },
   studio: {
     title: "Studio",
+    backgroundHint: "O resultado é gerado em segundo plano e aparece no Studio; enquanto isso, você pode continuar trabalhando.",
     outputsEmpty: "Os resultados do Studio aparecerão aqui.",
     outputSources: "Fontes: {{count}}",
     open: "Abrir",

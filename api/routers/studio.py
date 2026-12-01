@@ -17,23 +17,38 @@ viewer in a fenced block:
 """
 
 import json
+import os
 import re
 from typing import Any, List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException
+from langchain_core.messages import HumanMessage, SystemMessage
 from loguru import logger
 from pydantic import BaseModel, Field
 
 from api.models import NoteResponse
 from api.routers.notes import _generate_title, _set_progress, _sources_text
+from open_notebook.ai.provision import provision_langchain_model
 from open_notebook.domain.notebook import Note, Notebook
 from open_notebook.exceptions import InvalidInputError, NotFoundError, OpenNotebookError
+from open_notebook.utils.text_utils import clean_thinking_content, extract_text_content
 
 router = APIRouter()
 
 StudioKind = Literal["summary_brief", "summary_detailed", "flashcards", "mindmap"]
 
 STUDIO_MARK = "open-notebook-studio"
+# Studio outputs give an overview, so they read less source text than a
+# generated note: a long input is what makes the model slow (it reads it all)
+STUDIO_MAX_CHARS_ENV = "OPEN_NOTEBOOK_STUDIO_MAX_CHARS"
+DEFAULT_STUDIO_MAX_CHARS = 150_000
+# The sources go first and unchanged, the task after them: the model server can
+# then reuse the already read sources (prefix cache) for the next output
+SOURCES_INTRO = (
+    "Below are the sources of a notebook. Each source starts with a '# title' "
+    "heading; sources are separated by '---' and '[…]' marks left-out text. "
+    "The task follows after the sources.\n\n"
+)
 MAX_MINDMAP_DEPTH = 5
 MAX_MINDMAP_CHILDREN = 10
 LANGUAGE_RULE = (
@@ -156,6 +171,28 @@ def mindmap_markdown(node: dict, depth: int = 0) -> str:
     return "\n".join(lines)
 
 
+def _studio_max_chars() -> int:
+    raw = os.environ.get(STUDIO_MAX_CHARS_ENV, "").strip()
+    try:
+        value = int(raw) if raw else DEFAULT_STUDIO_MAX_CHARS
+    except ValueError:
+        return DEFAULT_STUDIO_MAX_CHARS
+    return value if value > 0 else DEFAULT_STUDIO_MAX_CHARS
+
+
+async def _ask_model(sources_text: str, task: str) -> str:
+    """Sources first (same text for every output = reusable prefix), task last."""
+    messages = [
+        SystemMessage(content=SOURCES_INTRO + sources_text),
+        HumanMessage(content=task),
+    ]
+    model = await provision_langchain_model(
+        str(messages), None, "transformation", max_tokens=5000
+    )
+    response = await model.ainvoke(messages)
+    return clean_thinking_content(extract_text_content(response.content)).strip()
+
+
 def studio_marker(kind: str, source_count: Optional[int] = None) -> str:
     """First line of a Studio note: its kind and how many sources it used."""
     count = f" sources={source_count}" if source_count else ""
@@ -182,7 +219,11 @@ async def generate_studio_output(notebook_id: str, request: StudioRequest):
         notebook = await Notebook.get(notebook_id)
         focus = (request.focus or "").strip()
         input_text = await _sources_text(
-            notebook, request.source_ids, focus or None, progress_id
+            notebook,
+            request.source_ids,
+            focus or None,
+            progress_id,
+            limit=_studio_max_chars(),
         )
         source_count = (
             len(dict.fromkeys(request.source_ids))
@@ -194,13 +235,7 @@ async def generate_studio_output(notebook_id: str, request: StudioRequest):
             prompt += f"\n\nFocus on: {focus}"
         _set_progress(progress_id, "writing", input_chars=len(input_text))
 
-        from open_notebook.graphs.prompt import graph as prompt_graph
-
-        # LangGraph accepts a partial state dict at runtime (typing limitation).
-        result = await prompt_graph.ainvoke(  # type: ignore[call-overload]
-            {"input_text": input_text, "prompt": prompt}
-        )
-        output = str(result.get("output") or "").strip()
+        output = await _ask_model(input_text, prompt)
 
         _set_progress(progress_id, "title")
         try:

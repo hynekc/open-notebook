@@ -14,21 +14,12 @@ import {
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Textarea } from '@/components/ui/textarea'
-import { GenerateNoteProgress } from '@/app/(dashboard)/notebooks/components/GenerateNoteProgress'
-import { useNoteGenerationProgress } from '@/lib/hooks/use-notes'
-import { useGenerateStudio } from '@/lib/hooks/use-studio'
+import { useStartStudioJob } from '@/lib/hooks/use-studio'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { studioKindLabel, type StudioKind } from '@/lib/studio'
 
 /** What the tile generates; a summary also picks its length */
 export type StudioTile = 'summary' | 'flashcards' | 'mindmap'
-
-function newProgressId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID()
-  }
-  return `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
-}
 
 interface StudioGenerateDialogProps {
   tile: StudioTile | null
@@ -41,39 +32,27 @@ interface StudioGenerateDialogProps {
 
 export function StudioGenerateDialog({ tile, onClose, notebookId, sourceIds, sourceCount }: StudioGenerateDialogProps) {
   const { t } = useTranslation()
-  const generate = useGenerateStudio(notebookId)
+  const startJob = useStartStudioJob(notebookId)
   const [length, setLength] = useState<'summary_brief' | 'summary_detailed'>('summary_brief')
   const [count, setCount] = useState('15')
   const [focus, setFocus] = useState('')
-  const [run, setRun] = useState<{ id: string; startedAt: number } | null>(null)
-  const { data: progress, isError: progressUnavailable } = useNoteGenerationProgress(run?.id ?? null)
 
   const kind: StudioKind | null = tile === 'summary' ? length : tile
   const close = () => {
-    if (generate.isPending) return
     setFocus('')
     onClose()
   }
 
-  const start = async () => {
+  // Runs in the background; the Studio column shows its progress
+  const start = () => {
     if (!kind) return
-    const progressId = newProgressId()
-    setRun({ id: progressId, startedAt: Date.now() })
-    try {
-      await generate.mutateAsync({
-        kind,
-        source_ids: sourceIds,
-        focus: focus.trim() || undefined,
-        count: kind === 'flashcards' ? Number(count) : undefined,
-        progress_id: progressId,
-      })
-      setFocus('')
-      onClose()
-    } catch {
-      // The hook shows the error; the dialog stays open
-    } finally {
-      setRun(null)
-    }
+    startJob({
+      kind,
+      source_ids: sourceIds,
+      focus: focus.trim() || undefined,
+      count: kind === 'flashcards' ? Number(count) : undefined,
+    })
+    close()
   }
 
   return (
@@ -126,22 +105,14 @@ export function StudioGenerateDialog({ tile, onClose, notebookId, sourceIds, sou
               maxLength={1000}
             />
           </div>
-          {generate.isPending && run && (
-            <GenerateNoteProgress
-              progress={progress}
-              startedAt={run.startedAt}
-              unavailable={progressUnavailable && !progress}
-              stages={['sources', 'selecting', 'writing', 'title', 'saving']}
-              title={t('studio.generating')}
-            />
-          )}
+          <p className="text-xs text-muted-foreground">{t('studio.backgroundHint')}</p>
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={close} disabled={generate.isPending}>
+          <Button variant="outline" onClick={close}>
             {t('common.cancel')}
           </Button>
-          <Button onClick={() => void start()} disabled={generate.isPending || sourceCount === 0}>
+          <Button onClick={start} disabled={sourceCount === 0}>
             <Sparkles className="h-4 w-4 mr-2" />
             {t('notebooks.generateButton')}
           </Button>

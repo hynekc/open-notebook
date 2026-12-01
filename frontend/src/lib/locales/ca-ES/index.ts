@@ -133,6 +133,7 @@ export const caES = {
   },
   studio: {
     title: "Estudi",
+    backgroundHint: "El resultat es genera en segon pla i apareix a l'Studio; mentrestant podeu continuar treballant.",
     outputsEmpty: "Els resultats de l'Studio apareixeran aquí.",
     outputSources: "Fonts: {{count}}",
     open: "Obre",

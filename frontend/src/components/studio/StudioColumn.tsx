@@ -24,6 +24,8 @@ import { getDateLocale } from '@/lib/utils/date-locale'
 import { cn } from '@/lib/utils'
 import { StudioPanel } from './StudioPanel'
 import { StudioViewerDialog } from './StudioViewerDialog'
+import { StudioJobRow } from './StudioJobRow'
+import { useStudioJobsStore } from '@/lib/stores/studio-jobs-store'
 
 const KIND_ICONS: Record<StudioKind, { icon: LucideIcon; color: string }> = {
   summary_brief: { icon: FileText, color: 'text-teal' },
@@ -52,6 +54,8 @@ export function StudioColumn({ notebookId, sources, sourceSelections, outputs, i
   const [viewed, setViewed] = useState<NoteResponse | undefined>()
   const [toDelete, setToDelete] = useState<string | null>(null)
   const deleteNote = useDeleteNote()
+  const allJobs = useStudioJobsStore((state) => state.jobs)
+  const jobs = useMemo(() => allJobs.filter((job) => job.notebookId === notebookId), [allJobs, notebookId])
 
   const label = t('studio.title')
   const collapseButton = useMemo(() => createCollapseButton(toggleNotes, label, 'right'), [toggleNotes, label])
@@ -88,10 +92,13 @@ export function StudioColumn({ notebookId, sources, sourceSelections, outputs, i
                 <div className="flex justify-center py-6">
                   <LoadingSpinner />
                 </div>
-              ) : outputs.length === 0 ? (
+              ) : outputs.length === 0 && jobs.length === 0 ? (
                 <p className="px-1 py-4 text-center text-xs text-muted-foreground">{t('studio.outputsEmpty')}</p>
               ) : (
                 <ul className="space-y-0.5">
+                  {jobs.map((job) => (
+                    <StudioJobRow key={job.id} job={job} />
+                  ))}
                   {outputs.map((note) => {
                     const kind = studioKind(note.content)
                     const { icon: Icon, color } = KIND_ICONS[kind ?? 'summary_brief']

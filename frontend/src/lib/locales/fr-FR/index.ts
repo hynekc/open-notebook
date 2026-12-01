@@ -133,6 +133,7 @@ export const frFR = {
   },
   studio: {
     title: "Studio",
+    backgroundHint: "Le résultat est généré en arrière-plan et apparaît dans le Studio ; vous pouvez continuer à travailler.",
     outputsEmpty: "Les résultats du Studio apparaîtront ici.",
     outputSources: "Sources : {{count}}",
     open: "Ouvrir",

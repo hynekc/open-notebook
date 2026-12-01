@@ -219,6 +219,9 @@ services:
       # Volitelně: Docling (tabulky, OCR skenů, obrázky). První start stáhne
       # několik GB. Zapnete nastavením ENABLE_DOCLING=true v .env.
       - OPEN_NOTEBOOK_ENABLE_DOCLING=${ENABLE_DOCLING:-false}
+      # Kolik znaků textu zdrojů čte Studio (shrnutí, kartičky, mapa) najednou.
+      # Delší vstup = delší čekání; zdroje nad limit se rovnoměrně zkrátí.
+      - OPEN_NOTEBOOK_STUDIO_MAX_CHARS=${STUDIO_MAX_CHARS:-150000}
       # Přepis zvuku a videa přes Whisper (vllm-whisper): Open Notebook dělí
       # nahrávky na 10min úseky; s jedním lokálním serverem posílat po dvou.
       - CCORE_AUDIO_CONCURRENCY=${CCORE_AUDIO_CONCURRENCY:-2}

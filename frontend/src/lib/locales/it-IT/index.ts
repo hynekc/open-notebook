@@ -133,6 +133,7 @@ export const itIT = {
   },
   studio: {
     title: "Studio",
+    backgroundHint: "Il risultato viene generato in background e compare nello Studio; nel frattempo puoi continuare a lavorare.",
     outputsEmpty: "I risultati dello Studio appariranno qui.",
     outputSources: "Fonti: {{count}}",
     open: "Apri",

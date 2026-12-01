@@ -133,6 +133,7 @@ export const csCZ = {
   },
   studio: {
     title: "Studio",
+    backgroundHint: "Výstup se vygeneruje na pozadí a objeví se ve Studiu; mezitím můžete pracovat dál.",
     outputsEmpty: "Výstupy ze Studia se zobrazí tady.",
     outputSources: "Zdrojů: {{count}}",
     open: "Otevřít",

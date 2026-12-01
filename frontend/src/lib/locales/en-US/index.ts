@@ -131,6 +131,7 @@ export const enUS = {
   },
   studio: {
     title: "Studio",
+    backgroundHint: "The output is generated in the background and appears in Studio; you can keep working meanwhile.",
     outputsEmpty: "Studio outputs will appear here.",
     outputSources: "{{count}} sources",
     open: "Open",
