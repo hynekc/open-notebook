@@ -129,6 +129,19 @@ export interface GenerateNoteRequest {
   prompt?: string
   title?: string
   model_id?: string
+  /** Client-chosen id to follow the progress (GET /notes/generate/progress/{id}) */
+  progress_id?: string
+}
+
+export type NoteGenerationStage = 'sources' | 'selecting' | 'writing' | 'title' | 'saving' | 'done' | 'error'
+
+export interface NoteGenerationProgress {
+  stage: NoteGenerationStage
+  elapsed_seconds: number
+  stage_elapsed_seconds: number
+  source_count?: number | null
+  input_chars?: number | null
+  shortened?: 'relevant' | 'fair_share' | null
 }
 
 export interface CreateSourceRequest {

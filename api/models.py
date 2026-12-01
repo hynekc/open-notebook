@@ -224,6 +224,19 @@ class NoteCreate(BaseModel):
     )
 
 
+class NoteGenerateProgress(BaseModel):
+    """Stage of a running note generation."""
+
+    stage: Literal[
+        "sources", "selecting", "writing", "title", "saving", "done", "error"
+    ]
+    elapsed_seconds: float
+    stage_elapsed_seconds: float
+    source_count: Optional[int] = None
+    input_chars: Optional[int] = None
+    shortened: Optional[Literal["relevant", "fair_share"]] = None
+
+
 class NoteGenerateRequest(BaseModel):
     """Generate an AI note from notebook sources with a transformation or a prompt."""
 
@@ -245,6 +258,12 @@ class NoteGenerateRequest(BaseModel):
     )
     model_id: Optional[str] = Field(
         None, description="Model override; default is the transformation model"
+    )
+    progress_id: Optional[str] = Field(
+        None,
+        pattern=r"^[A-Za-z0-9-]{8,64}$",
+        description="Client-chosen id to follow the progress at "
+        "GET /notes/generate/progress/{progress_id}",
     )
 
     @model_validator(mode="after")

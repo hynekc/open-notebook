@@ -133,6 +133,7 @@ PRAVIDLA: dict[tuple[str, str], str] = {
     ("GET", "/api/notes"): "poznamky_seznam",
     ("POST", "/api/notes"): "poznamka_vytvor",
     ("POST", "/api/notes/generate"): "poznamka_generuj",
+    ("GET", "/api/notes/generate/progress/{progress_id}"): "poznamka_prubeh",
     ("GET", "/api/notes/{note_id}"): "poznamka_cti",
     ("PUT", "/api/notes/{note_id}"): "poznamka_uprav",
     ("DELETE", "/api/notes/{note_id}"): "poznamka_smaz",

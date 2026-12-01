@@ -1,10 +1,17 @@
 import os
+import time
 from typing import List, Literal, Optional
 
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 
-from api.models import NoteCreate, NoteGenerateRequest, NoteResponse, NoteUpdate
+from api.models import (
+    NoteCreate,
+    NoteGenerateProgress,
+    NoteGenerateRequest,
+    NoteResponse,
+    NoteUpdate,
+)
 from open_notebook.domain.notebook import Note, Notebook, Source
 from open_notebook.domain.transformation import Transformation
 from open_notebook.exceptions import (
@@ -137,6 +144,23 @@ def _note_generation_max_chars() -> int:
     return value if value > 0 else DEFAULT_NOTE_GENERATION_MAX_CHARS
 
 
+# Progress of running note generations, kept in this API process for an hour.
+PROGRESS_TTL_SECONDS = 3600
+_progress: dict[str, dict] = {}
+
+
+def _set_progress(progress_id: Optional[str], stage: str, **detail) -> None:
+    if not progress_id:
+        return
+    now = time.monotonic()
+    for key in [
+        k for k, v in _progress.items() if now - v["started"] > PROGRESS_TTL_SECONDS
+    ]:
+        _progress.pop(key, None)
+    entry = _progress.setdefault(progress_id, {"started": now})
+    entry.update(detail, stage=stage, stage_started=now)
+
+
 SECTION_SEPARATOR = "\n\n---\n\n"
 CUT_MARK = "\n\n[…]"
 CHUNK_SEPARATOR = "\n\n[…]\n\n"
@@ -230,7 +254,10 @@ async def _relevant_chunks(
 
 
 async def _sources_text(
-    notebook: Notebook, source_ids: Optional[List[str]], prompt: Optional[str] = None
+    notebook: Notebook,
+    source_ids: Optional[List[str]],
+    prompt: Optional[str] = None,
+    progress_id: Optional[str] = None,
 ) -> str:
     """Text of the chosen notebook sources, one section per source.
 
@@ -252,9 +279,11 @@ async def _sources_text(
         _section(src, (src.full_text or "").strip()) for src in usable
     )
     limit = _note_generation_max_chars()
+    _set_progress(progress_id, "sources", source_count=len(usable))
     if len(text) <= limit:
         return text
     if prompt:
+        _set_progress(progress_id, "selecting", shortened="relevant")
         relevant = await _relevant_chunks(prompt, usable, limit)
         if relevant:
             logger.info(
@@ -266,6 +295,7 @@ async def _sources_text(
         f"Note generation: {len(text)} characters of sources over the limit "
         f"{limit}, shortening every source to a fair share"
     )
+    _set_progress(progress_id, "selecting", shortened="fair_share")
     return _fair_share(usable, limit)
 
 
@@ -292,10 +322,15 @@ async def generate_note(request: NoteGenerateRequest):
     Runs synchronously like POST /transformations/execute: the note exists
     when the call returns.
     """
+    progress_id = request.progress_id
+    _set_progress(progress_id, "sources")
     try:
         notebook = await Notebook.get(request.notebook_id)
         input_text = await _sources_text(
-            notebook, request.source_ids, (request.prompt or "").strip() or None
+            notebook,
+            request.source_ids,
+            (request.prompt or "").strip() or None,
+            progress_id,
         )
 
         if request.transformation_id:
@@ -317,6 +352,7 @@ async def generate_note(request: NoteGenerateRequest):
         from open_notebook.graphs.transformation import graph as transformation_graph
 
         model_id = request.model_id or transformation.model_id
+        _set_progress(progress_id, "writing", input_chars=len(input_text))
         # LangGraph accepts a partial state dict at runtime (typing limitation).
         result = await transformation_graph.ainvoke(  # type: ignore[call-overload]
             dict(input_text=input_text, transformation=transformation),
@@ -324,12 +360,15 @@ async def generate_note(request: NoteGenerateRequest):
         )
         content = str(result["output"])
 
+        _set_progress(progress_id, "title")
         title = (request.title or "").strip() or await _generate_title(
             content, fallback_title
         )
+        _set_progress(progress_id, "saving")
         note = Note(title=title, content=content, note_type="ai")
         command_id = await note.save()
         await note.add_to_notebook(request.notebook_id)
+        _set_progress(progress_id, "done")
 
         return NoteResponse(
             id=note.id or "",
@@ -341,10 +380,31 @@ async def generate_note(request: NoteGenerateRequest):
             command_id=str(command_id) if command_id else None,
         )
     except OpenNotebookError:
+        _set_progress(progress_id, "error")
         raise  # typed errors -> 400 / 404 / 422 / 502 via global handlers
     except Exception as e:
+        _set_progress(progress_id, "error")
         logger.error(f"Error generating note: {type(e).__name__}: {str(e)}")
         raise HTTPException(status_code=500, detail="Error generating note")
+
+
+@router.get(
+    "/notes/generate/progress/{progress_id}", response_model=NoteGenerateProgress
+)
+async def get_note_generation_progress(progress_id: str):
+    """Stage of a note generation started with this progress_id."""
+    entry = _progress.get(progress_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="Unknown progress id")
+    now = time.monotonic()
+    return NoteGenerateProgress(
+        stage=entry["stage"],
+        elapsed_seconds=round(now - entry["started"], 1),
+        stage_elapsed_seconds=round(now - entry["stage_started"], 1),
+        source_count=entry.get("source_count"),
+        input_chars=entry.get("input_chars"),
+        shortened=entry.get("shortened"),
+    )
 
 
 @router.get("/notes/{note_id}", response_model=NoteResponse)

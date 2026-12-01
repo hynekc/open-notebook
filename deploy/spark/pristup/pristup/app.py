@@ -245,6 +245,8 @@ class Sluzba:
         self.api = Upstream(nastaveni, klient)
         self.db = uloziste
         self.podcasty = podcasty or Podcasty(nastaveni, klient)
+        # progress_id generování poznámky -> e-mail toho, kdo ho spustil
+        self.prubehy: dict[str, str] = {}
 
     # -- identita --
 
@@ -910,7 +912,25 @@ async def poznamka_generuj(
     _, data = await _json_telo(request)
     if not data.get("notebook_id"):
         raise Odmitnuto(400, "notebook_id is required")
+    prubeh = data.get("progress_id")
+    if isinstance(prubeh, str) and prubeh:
+        vlastnik = s.prubehy.get(prubeh)
+        if vlastnik is not None and vlastnik != u.email:
+            raise Odmitnuto(400, "progress_id is already in use")
+        if len(s.prubehy) > 10_000:
+            s.prubehy.clear()
+        s.prubehy[prubeh] = u.email
     return await _vytvor_poznamku(s, request, u, p)
+
+
+@obsluha("poznamka_prubeh")
+async def poznamka_prubeh(
+    s: Sluzba, request: Request, u: Uzivatel, p: Prava, par: dict[str, str]
+) -> Response:
+    # Průběh vidí jen ten, kdo generování spustil
+    if s.prubehy.get(par["progress_id"]) != u.email:
+        raise Odmitnuto(404, "Unknown progress id")
+    return s.proud(await s.predej(request))
 
 
 @obsluha("poznamka_cti")

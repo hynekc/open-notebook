@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { Loader2, Sparkles } from 'lucide-react'
+import { GenerateNoteProgress } from './GenerateNoteProgress'
 import type { SourceListResponse } from '@/lib/types/api'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -18,11 +19,18 @@ import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
-import { useGenerateNote } from '@/lib/hooks/use-notes'
+import { useGenerateNote, useNoteGenerationProgress } from '@/lib/hooks/use-notes'
 import { useTransformations } from '@/lib/hooks/use-transformations'
 import { useTranslation } from '@/lib/hooks/use-translation'
 
 type Mode = 'prompt' | 'transformation'
+
+function newProgressId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID()
+  }
+  return `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`
+}
 
 interface GenerateNoteDialogProps {
   open: boolean
@@ -44,6 +52,9 @@ export function GenerateNoteDialog({ open, onOpenChange, notebookId, sources = [
   // Sources the user unticked; everything else counts as selected, so sources
   // loaded later (pagination) are included by default
   const [excluded, setExcluded] = useState<string[]>([])
+  // Progress of the running generation (server stages + overall timer)
+  const [run, setRun] = useState<{ id: string; startedAt: number } | null>(null)
+  const { data: progress, isError: progressUnavailable } = useNoteGenerationProgress(run?.id ?? null)
 
   const selectedIds = useMemo(
     () => sources.map((s) => s.id).filter((id) => !excluded.includes(id)),
@@ -78,8 +89,11 @@ export function GenerateNoteDialog({ open, onOpenChange, notebookId, sources = [
 
   const handleGenerate = async () => {
     if (!canGenerate) return
+    const progressId = newProgressId()
+    setRun({ id: progressId, startedAt: Date.now() })
     try {
       await generateNote.mutateAsync({
+        progress_id: progressId,
         notebook_id: notebookId,
         // All ticked = let the server take every source of the notebook
         source_ids: allSelected ? undefined : selectedIds,
@@ -90,6 +104,8 @@ export function GenerateNoteDialog({ open, onOpenChange, notebookId, sources = [
       onOpenChange(false)
     } catch {
       // The hook shows the error toast; keep the dialog so the user can adjust
+    } finally {
+      setRun(null)
     }
   }
 
@@ -192,11 +208,12 @@ export function GenerateNoteDialog({ open, onOpenChange, notebookId, sources = [
               />
             </div>
 
-            {generateNote.isPending && (
-              <p className="flex items-center gap-2 text-sm text-teal" role="status">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                {t('notebooks.generating')}
-              </p>
+            {generateNote.isPending && run && (
+              <GenerateNoteProgress
+                progress={progress}
+                startedAt={run.startedAt}
+                unavailable={progressUnavailable && !progress}
+              />
             )}
           </div>
         )}

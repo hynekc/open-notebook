@@ -155,6 +155,17 @@ class FalesneApi:
                 [p for p in api.poznamky.values() if not nb or p["nb"] == nb]
             )
 
+        async def poznamka_generuj(request: Request):
+            await zaznam(request)
+            data = await request.json()
+            ident = api.nove("note")
+            api.poznamky[ident] = {"id": ident, "nb": data.get("notebook_id")}
+            return JSONResponse({"id": ident, "title": "AI"})
+
+        async def prubeh(request: Request):
+            await zaznam(request)
+            return JSONResponse({"stage": "writing", "elapsed_seconds": 1.0})
+
         async def poznamka(request: Request):
             await zaznam(request)
             return JSONResponse(api.poznamky[request.path_params["id"]])
@@ -216,6 +227,8 @@ class FalesneApi:
                 Route("/api/sources/check-duplicates", duplicity, methods=["POST"]),
                 Route("/api/sources/{id}", zdroj, methods=["GET", "DELETE"]),
                 Route("/api/notes", poznamky, methods=["GET", "POST"]),
+                Route("/api/notes/generate", poznamka_generuj, methods=["POST"]),
+                Route("/api/notes/generate/progress/{id}", prubeh, methods=["GET"]),
                 Route("/api/notes/{id}", poznamka, methods=["GET"]),
                 Route("/api/chat/sessions", relace, methods=["GET", "POST"]),
                 Route("/api/chat/sessions/{id}", relace_jedna, methods=["GET"]),
@@ -830,3 +843,36 @@ def test_json_bez_chyby_pri_spatnem_tele(prostredi):
     )
     assert odpoved.status_code == 400
     assert json.loads(odpoved.content)["detail"] == "Invalid JSON"
+
+
+def test_prubeh_generovani_vidi_jen_autor(prostredi):
+    _, tc = prostredi
+    nb = tc.post("/api/notebooks", json={"name": "Janin"}, headers=jako(JANA)).json()[
+        "id"
+    ]
+    odpoved = tc.post(
+        "/api/notes/generate",
+        json={"notebook_id": nb, "prompt": "Shrň", "progress_id": "prubeh-jana-1"},
+        headers=jako(JANA),
+    )
+    assert odpoved.status_code == 200
+    cesta = "/api/notes/generate/progress/prubeh-jana-1"
+    assert tc.get(cesta, headers=jako(JANA)).json()["stage"] == "writing"
+    assert tc.get(cesta, headers=jako(PETR)).status_code == 404
+    assert (
+        tc.get(
+            "/api/notes/generate/progress/neznamy-123", headers=jako(JANA)
+        ).status_code
+        == 404
+    )
+    # cizí progress_id si nikdo nepřivlastní
+    prihlas_vsechny(tc)
+    nb_petr = tc.post(
+        "/api/notebooks", json={"name": "Petrův"}, headers=jako(PETR)
+    ).json()["id"]
+    odpoved = tc.post(
+        "/api/notes/generate",
+        json={"notebook_id": nb_petr, "prompt": "x", "progress_id": "prubeh-jana-1"},
+        headers=jako(PETR),
+    )
+    assert odpoved.status_code == 400

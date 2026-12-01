@@ -215,3 +215,54 @@ def test_missing_notebook_is_404(client, mocks):
         "/api/notes/generate", json={"notebook_id": "notebook:none", "prompt": "x"}
     )
     assert response.status_code == 404
+
+
+def test_progress_follows_stages(client, mocks):
+    from api.routers import notes as notes_router
+
+    seen: list[str] = []
+
+    async def write(*args, **kwargs):
+        seen.append(notes_router._progress["progress-test-1"]["stage"])
+        return {"output": "Shrnutí o rybnících."}
+
+    mocks.graph.ainvoke = AsyncMock(side_effect=write)
+    response = client.post(
+        "/api/notes/generate",
+        json={
+            "notebook_id": "notebook:1",
+            "prompt": "Shrň",
+            "progress_id": "progress-test-1",
+        },
+    )
+    assert response.status_code == 200
+    assert seen == ["writing"]
+    progress = client.get("/api/notes/generate/progress/progress-test-1").json()
+    assert progress["stage"] == "done"
+    assert progress["source_count"] == 2
+    assert progress["input_chars"] > 0
+    assert progress["shortened"] is None
+
+
+def test_progress_marks_error(client, mocks):
+    mocks.graph.ainvoke = AsyncMock(side_effect=RuntimeError("model down"))
+    response = client.post(
+        "/api/notes/generate",
+        json={
+            "notebook_id": "notebook:1",
+            "prompt": "Shrň",
+            "progress_id": "progress-test-2",
+        },
+    )
+    assert response.status_code == 500
+    progress = client.get("/api/notes/generate/progress/progress-test-2").json()
+    assert progress["stage"] == "error"
+
+
+def test_progress_unknown_and_invalid(client, mocks):
+    assert client.get("/api/notes/generate/progress/neznamy-1234").status_code == 404
+    response = client.post(
+        "/api/notes/generate",
+        json={"notebook_id": "notebook:1", "prompt": "x", "progress_id": "a b"},
+    )
+    assert response.status_code == 422

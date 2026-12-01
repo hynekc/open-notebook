@@ -6,6 +6,7 @@ import type { SourceListResponse } from '@/lib/types/api'
 const mutateAsync = vi.fn()
 vi.mock('@/lib/hooks/use-notes', () => ({
   useGenerateNote: () => ({ mutateAsync, isPending: false }),
+  useNoteGenerationProgress: () => ({ data: undefined }),
 }))
 vi.mock('@/lib/hooks/use-transformations', () => ({
   useTransformations: () => ({ data: [{ id: 'transformation:1', name: 'dense', title: 'Husté shrnutí' }] }),
@@ -43,6 +44,7 @@ describe('GenerateNoteDialog', () => {
 
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
     expect(mutateAsync).toHaveBeenCalledWith({
+      progress_id: expect.any(String),
       notebook_id: 'notebook:1',
       source_ids: undefined,
       prompt: 'Shrň rybníky',

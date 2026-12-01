@@ -1,5 +1,11 @@
 import apiClient from './client'
-import { NoteResponse, CreateNoteRequest, GenerateNoteRequest, UpdateNoteRequest } from '@/lib/types/api'
+import {
+  NoteResponse,
+  CreateNoteRequest,
+  GenerateNoteRequest,
+  NoteGenerationProgress,
+  UpdateNoteRequest,
+} from '@/lib/types/api'
 
 export const notesApi = {
   list: async (params?: { notebook_id?: string }) => {
@@ -20,6 +26,14 @@ export const notesApi = {
   /** AI note from notebook sources; waits for the model (can take minutes) */
   generate: async (data: GenerateNoteRequest) => {
     const response = await apiClient.post<NoteResponse>('/notes/generate', data)
+    return response.data
+  },
+
+  /** Stage of a running generation started with this progress_id */
+  generationProgress: async (progressId: string) => {
+    const response = await apiClient.get<NoteGenerationProgress>(
+      `/notes/generate/progress/${encodeURIComponent(progressId)}`
+    )
     return response.data
   },
 

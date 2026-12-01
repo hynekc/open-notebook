@@ -49,6 +49,21 @@ export function useCreateNote() {
   })
 }
 
+/** Polls the stage of a running note generation every second. */
+export function useNoteGenerationProgress(progressId: string | null) {
+  return useQuery({
+    queryKey: ['notes', 'generation-progress', progressId],
+    queryFn: () => notesApi.generationProgress(progressId as string),
+    enabled: !!progressId,
+    refetchInterval: (query) => {
+      const stage = query.state.data?.stage
+      return stage === 'done' || stage === 'error' ? false : 1000
+    },
+    retry: false,
+    gcTime: 0,
+  })
+}
+
 export function useGenerateNote() {
   const queryClient = useQueryClient()
   const { toast } = useToast()

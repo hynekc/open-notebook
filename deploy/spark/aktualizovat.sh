@@ -41,8 +41,9 @@ sudo -n env ON_COMMIT="$ON_COMMIT" docker compose build "${CILE[@]}"
 echo "$(cas) spouštím znovu ${CILE[*]}"
 sudo -n env ON_COMMIT="$ON_COMMIT" docker compose up -d --force-recreate "${CILE[@]}"
 
-echo "$(cas) čekám, až API odpoví"
-for _ in $(seq 1 60); do
+# Se zapnutým Doclingem se při startu kontejneru doinstalovává (minuty)
+echo "$(cas) čekám, až API odpoví (se zapnutým Doclingem i 20 minut)"
+for _ in $(seq 1 240); do
 	if sudo -n docker exec on-app python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5055/health', timeout=5)" 2>/dev/null; then
 		break
 	fi
