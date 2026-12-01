@@ -3,6 +3,10 @@
 import { useAuthStore } from '@/lib/stores/auth-store'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
+import { sharingApi } from '@/lib/api/sharing'
+
+/** oauth2-proxy sign-out; returns to the app, which sends the browser to sign in */
+export const SIGN_IN_PROXY_SIGN_OUT = '/oauth2/sign_out?rd=%2F'
 
 export function useAuth() {
   const router = useRouter()
@@ -53,8 +57,19 @@ export function useAuth() {
     return success
   }
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     logout()
+    // Behind the access service the sign-in proxy (oauth2-proxy + Dex) holds
+    // the session: sign out there, which leads back to its sign-in page
+    try {
+      await sharingApi.me()
+      // A route of the sign-in proxy, not a Next.js page: full page load needed
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(SIGN_IN_PROXY_SIGN_OUT)
+      return
+    } catch {
+      // No access service: the app's own password sign-in
+    }
     router.push('/login')
   }
 
