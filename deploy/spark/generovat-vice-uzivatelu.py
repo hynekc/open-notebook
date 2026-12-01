@@ -15,6 +15,8 @@ Tento skript připraví přihlašování před ní:
 Zapisuje do složky vice-uzivatelu/ (není v gitu, práva 600):
   nginx.conf  – HTTPS, přihlášení přes oauth2-proxy, /api/* do služby přístup
   dex.yaml    – místní účty a/nebo napojení na LDAP (UCS)
+  dex-web/    – přihlašovací stránka ve vzhledu Open Notebooku (ze složky
+                dex-web/ a barev z frontend/src/app/globals.css)
 
 Jen standardní knihovna Pythonu. Spuštění:
   python3 generovat-vice-uzivatelu.py [--nanecisto]
@@ -26,6 +28,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import sys
 import uuid
 from pathlib import Path
@@ -222,7 +225,11 @@ def dex_yaml(ucty: list[dict], env: dict[str, str]) -> str:
         "issuer": f"https://{host}/dex",
         "storage": {"type": "memory"},
         "web": {"http": "0.0.0.0:5556"},
-        "frontend": {"issuer": "Open Notebook", "theme": "light"},
+        "frontend": {
+            "dir": "/srv/dex/web",
+            "theme": "opennotebook",
+            "issuer": "Open Notebook",
+        },
         "oauth2": {"skipApprovalScreen": True},
         "expiry": {"idTokens": "1h"},
         "logger": {"level": "info"},
@@ -268,7 +275,7 @@ def dex_yaml(ucty: list[dict], env: dict[str, str]) -> str:
                     "rootCA": "/etc/dex/ucs-root-ca.crt",
                     "bindDN": env["LDAP_BIND_DN"],
                     "bindPW": env["LDAP_BIND_PW"],
-                    "usernamePrompt": "Uživatelské jméno (UCS)",
+                    "usernamePrompt": env.get("LDAP_PROMPT", "Uživatelské jméno (UCS)"),
                     "userSearch": {
                         "baseDN": env["LDAP_USERS_DN"],
                         "filter": env.get("LDAP_FILTR") or "(objectClass=person)",
@@ -291,6 +298,91 @@ def dex_yaml(ucty: list[dict], env: dict[str, str]) -> str:
         + json.dumps(konfigurace, ensure_ascii=False, indent=2)
         + "\n"
     )
+
+
+def barvy_open_notebooku(css: str) -> str:
+    """Bloky s CSS proměnnými nejvyšší úrovně z globals.css (:root, .dark, témata).
+
+    Bere jen pravidla mimo @-bloky a z nich jen deklarace proměnných (--název),
+    takže přihlašovací stránka má stejné barvy jako aplikace i po jejich změně.
+    """
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.DOTALL)
+    vystup: list[str] = []
+    i, hloubka, zacatek = 0, 0, 0
+    selektor = ""
+    while i < len(css):
+        znak = css[i]
+        if znak == "{":
+            if hloubka == 0:
+                selektor = css[zacatek:i].strip()
+                zacatek = i + 1
+            hloubka += 1
+        elif znak == "}":
+            hloubka -= 1
+            if hloubka == 0:
+                telo = css[zacatek:i]
+                if not selektor.startswith("@") and "{" not in telo:
+                    promenne = [
+                        d.strip() for d in telo.split(";") if d.strip().startswith("--")
+                    ]
+                    if promenne:
+                        radky = "".join(f"  {d};\n" for d in promenne)
+                        vystup.append(f"{selektor} {{\n{radky}}}\n")
+                zacatek = i + 1
+        i += 1
+    if not vystup:
+        raise ChybaKonfigurace(
+            "V globals.css Open Notebooku nejsou žádné barvy (:root)"
+        )
+    return (
+        "/* VYGENEROVÁNO z frontend/src/app/globals.css – neupravujte ručně. */\n"
+        + "\n".join(vystup)
+    )
+
+
+def priprav_prihlasovaci_stranku(
+    skript_dir: Path, vystup: Path, nanecisto: bool
+) -> None:
+    """Šablony Dexu (dex-web/) a barvy Open Notebooku do vystup/dex-web."""
+    zdroj = skript_dir / "dex-web"
+    globals_css = skript_dir.parents[1] / "frontend" / "src" / "app" / "globals.css"
+    if not zdroj.is_dir():
+        raise ChybaKonfigurace(f"Chybí složka {zdroj}")
+    if not globals_css.is_file():
+        raise ChybaKonfigurace(f"Chybí {globals_css}")
+    tokeny = barvy_open_notebooku(globals_css.read_text(encoding="utf-8"))
+    jazyky_aplikace = (
+        skript_dir.parents[1] / "frontend" / "src" / "lib" / "locales" / "index.ts"
+    )
+    if jazyky_aplikace.is_file():
+        kody = set(
+            re.findall(
+                r"code: '([a-z]{2}-[A-Z]{2})'",
+                jazyky_aplikace.read_text(encoding="utf-8"),
+            )
+        )
+        texty = (zdroj / "themes" / "opennotebook" / "texts.js").read_text(
+            encoding="utf-8"
+        )
+        chybi = sorted(k for k in kody if f"'{k}'" not in texty)
+        if chybi:
+            print(
+                f"  POZOR: přihlašovací stránka nemá texty pro {', '.join(chybi)} (zobrazí se anglicky)"
+            )
+    cil = vystup / "dex-web"
+    if nanecisto:
+        print(f"  nanečisto (nezapsáno): {cil}")
+        return
+    novy = vystup / "dex-web.novy"
+    shutil.rmtree(novy, ignore_errors=True)
+    shutil.copytree(zdroj, novy)
+    (novy / "README.md").unlink(missing_ok=True)
+    (novy / "themes" / "opennotebook" / "tokens.css").write_text(
+        tokeny, encoding="utf-8"
+    )
+    shutil.rmtree(cil, ignore_errors=True)
+    novy.rename(cil)
+    print(f"  zapsáno: {cil}")
 
 
 def zapis(soubor: Path, obsah: str, nanecisto: bool) -> None:
@@ -357,6 +449,7 @@ def main() -> int:
         vystup = Path(args.vystup)
         zapis(vystup / "nginx.conf", nginx_conf(env), args.nanecisto)
         zapis(vystup / "dex.yaml", dex_yaml(ucty, env), args.nanecisto)
+        priprav_prihlasovaci_stranku(skript_dir, vystup, args.nanecisto)
         if not args.nanecisto:
             slozka = Path(env["ON_DATA_DIR"]) / "pristup"
             if not slozka.exists():

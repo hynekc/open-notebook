@@ -1,0 +1,9 @@
+{{ template "header.html" . }}
+
+<section class="on-card">
+  <h1 class="on-title">{{ .ErrType }}</h1>
+  <p class="on-note">{{ .ErrMsg }}</p>
+  <p class="on-switch"><a class="on-link" href="/" data-t="again">Zkusit se přihlásit znovu</a></p>
+</section>
+
+{{ template "footer.html" . }}

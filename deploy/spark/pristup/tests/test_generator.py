@@ -76,3 +76,55 @@ def test_spatne_hodnoty() -> None:
         generator.nginx_conf({**ENV, "PRISTUP_TOKEN": 'abc";x'})
     with pytest.raises(generator.ChybaKonfigurace):
         generator.nginx_conf({**ENV, "ON_MAX_UPLOAD_MB": "100m"})
+
+
+def test_barvy_z_globals_css() -> None:
+    css = """
+    @import "x";
+    @theme inline { --font-sans: x; }
+    /* komentář { } */
+    :root { --bg: #fff; --ink: #000; color: red; }
+    .dark { --bg: #111; }
+    @layer base { .dark { color-scheme: dark; } }
+    body { margin: 0; }
+    """
+    vystup = generator.barvy_open_notebooku(css)
+    assert ":root {\n  --bg: #fff;\n  --ink: #000;\n}" in vystup
+    assert ".dark {\n  --bg: #111;\n}" in vystup
+    assert "--font-sans" not in vystup and "color: red" not in vystup
+    assert "margin" not in vystup
+
+
+def test_prihlasovaci_stranka(tmp_path) -> None:
+    skript_dir = SKRIPT.parent
+    generator.priprav_prihlasovaci_stranku(skript_dir, tmp_path, False)
+    web = tmp_path / "dex-web"
+    for soubor in (
+        "templates/login.html",
+        "templates/password.html",
+        "templates/approval.html",
+        "static/main.css",
+        "robots.txt",
+        "themes/opennotebook/styles.css",
+        "themes/opennotebook/texts.js",
+    ):
+        assert (web / soubor).is_file(), soubor
+    tokeny = (web / "themes/opennotebook/tokens.css").read_text(encoding="utf-8")
+    assert ":root {" in tokeny and ".dark {" in tokeny and "--primary:" in tokeny
+    # opakované spuštění přepíše výsledek beze zbytků
+    generator.priprav_prihlasovaci_stranku(skript_dir, tmp_path, False)
+    assert not (tmp_path / "dex-web.novy").exists()
+
+
+def test_dex_pouziva_vzhled_open_notebooku() -> None:
+    import json
+
+    env = {
+        "ON_HOSTNAME": "notebook.example.lab",
+        "OAUTH2_CLIENT_SECRET": "x",
+        "LDAP_ZAPNUTO": "false",
+    }
+    ucty = [{"email": "a@b.c", "heslo": "$2y$12$" + "a" * 53}]
+    konfigurace = json.loads(generator.dex_yaml(ucty, env).split("\n", 1)[1])
+    assert konfigurace["frontend"]["dir"] == "/srv/dex/web"
+    assert konfigurace["frontend"]["theme"] == "opennotebook"

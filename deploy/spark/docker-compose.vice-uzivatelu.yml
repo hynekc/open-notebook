@@ -117,5 +117,7 @@ services:
       - ${UCS_DNS:?Nastavte UCS_DNS v .env}
     volumes:
       - ./vice-uzivatelu/dex.yaml:/etc/dex/config.yaml:ro
+      # Přihlašovací stránka ve vzhledu Open Notebooku (generovat-vice-uzivatelu.py)
+      - ./vice-uzivatelu/dex-web:/srv/dex/web:ro
       - ${ON_DATA_DIR}/certs/ucs-root-ca.crt:/etc/dex/ucs-root-ca.crt:ro
     restart: unless-stopped

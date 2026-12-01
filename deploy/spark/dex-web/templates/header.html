@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="cs">
+  <head>
+    <meta charset="utf-8">
+    <title>{{ issuer }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <script>
+      // Světlý/tmavý režim jako v Open Notebooku (stejná adresa = stejné úložiště)
+      (function () {
+        var theme = 'system';
+        try {
+          var stored = JSON.parse(localStorage.getItem('theme-storage') || '{}');
+          theme = (stored.state && stored.state.theme) || 'system';
+        } catch (e) {}
+        if (theme === 'system') {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.classList.add(theme);
+      })();
+    </script>
+    <script src="{{ url .ReqPath "theme/texts.js" }}"></script>
+    <link href="{{ url .ReqPath "theme/tokens.css" }}" rel="stylesheet">
+    <link href="{{ url .ReqPath "theme/styles.css" }}" rel="stylesheet">
+    <link rel="icon" href="{{ url .ReqPath "theme/favicon.svg" }}" type="image/svg+xml">
+  </head>
+
+  <body class="on-body">
+    <main class="on-main">
+      <div class="on-brand" aria-label="{{ issuer }}">
+        <span class="on-pebbles" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span class="on-brand-name">{{ issuer }}</span>
+      </div>

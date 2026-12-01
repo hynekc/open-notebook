@@ -1,0 +1,168 @@
+/* Přihlašovací stránka ve vzhledu Open Notebooku.
+   Autor: Hynek Cihlář (Bc. Hynek Cihlář)
+   Barvy jsou proměnné z tokens.css (vytaženo z globals.css Open Notebooku). */
+
+* { box-sizing: border-box; }
+
+html.dark { color-scheme: dark; }
+
+body.on-body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--background, #f5f5f2);
+  color: var(--foreground, #23252a);
+  font-family: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.on-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12vh 16px 32px;
+  gap: 20px;
+}
+
+.on-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: "Bricolage Grotesque", "Avenir Next", "Trebuchet MS", sans-serif;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.on-pebbles { display: flex; gap: 3px; }
+.on-pebbles span { width: 11px; height: 11px; border-radius: 3px; }
+.on-pebbles span:nth-child(1) { background: var(--fern, #2e6b4f); }
+.on-pebbles span:nth-child(2) { background: var(--gold, #a97b12); }
+.on-pebbles span:nth-child(3) { background: var(--teal, #0e7268); }
+
+.on-card, .theme-panel {
+  width: 100%;
+  max-width: 380px;
+  background: var(--card, #fefefc);
+  color: var(--card-foreground, #23252a);
+  border: 1px solid var(--border, #e0e0da);
+  border-radius: calc(var(--radius, 5px) * 2);
+  padding: 28px 28px 24px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.on-title, .theme-heading {
+  margin: 0 0 20px;
+  font-family: "Bricolage Grotesque", "Avenir Next", "Trebuchet MS", sans-serif;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.on-form { display: flex; flex-direction: column; gap: 14px; }
+
+.on-field { display: flex; flex-direction: column; gap: 6px; }
+.on-field label, .theme-form-label { font-weight: 500; font-size: 13px; }
+
+.on-input, .theme-form-input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px;
+  font: inherit;
+  color: var(--foreground, #23252a);
+  background: var(--surface-raised, #ffffff);
+  border: 1px solid var(--input, #e0e0da);
+  border-radius: var(--radius, 5px);
+  outline: none;
+  transition: border-color 0.12s, box-shadow 0.12s;
+}
+.on-input:focus, .theme-form-input:focus {
+  border-color: var(--ring, #0e7268);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring, #0e7268) 25%, transparent);
+}
+
+.on-btn, .dex-btn, .theme-btn--primary {
+  height: 38px;
+  margin-top: 4px;
+  border: 0;
+  border-radius: var(--radius, 5px);
+  background: var(--primary, #2e6b4f);
+  color: var(--primary-foreground, #f1f8f3);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+.on-btn:hover, .dex-btn:hover { background: var(--primary-hover, #245740); }
+.on-btn:disabled { opacity: 0.6; cursor: progress; }
+
+.on-error, .dex-error-box {
+  padding: 8px 12px;
+  border-radius: var(--radius, 5px);
+  background: var(--danger-tint, #f5e4df);
+  color: var(--danger, #b0432d);
+  font-size: 13px;
+}
+
+.on-methods {
+  margin: 22px 0 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border, #e0e0da);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.on-methods legend {
+  padding: 0;
+  margin-bottom: 8px;
+  float: left;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground, #565a61);
+}
+.on-method {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--border, #e0e0da);
+  border-radius: var(--radius, 5px);
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.on-method:hover { background: var(--muted, #f4f4f0); }
+.on-method:has(input:checked) {
+  border-color: var(--primary, #2e6b4f);
+  background: var(--fern-tint, #dfeae2);
+}
+.on-method input { accent-color: var(--primary, #2e6b4f); margin: 0; }
+
+.on-switch, .theme-link-back { margin: 18px 0 0; text-align: center; font-size: 13px; }
+.on-link, .dex-subtle-text { color: var(--teal, #0e7268); text-decoration: none; }
+.on-link:hover { text-decoration: underline; }
+.on-note { color: var(--muted-foreground, #565a61); }
+
+.on-language {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted-foreground, #565a61);
+}
+.on-language select {
+  height: 30px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--foreground, #23252a);
+  background: var(--card, #fefefc);
+  border: 1px solid var(--border, #e0e0da);
+  border-radius: var(--radius, 5px);
+}
+
+/* Ostatní stránky Dexu (souhlas, zařízení) */
+.theme-form-row { margin: 12px 0; }
+.dex-btn-icon { display: none; }

@@ -53,7 +53,7 @@ https://notebook.example.lab │                              └─ LDAP ldap.e
 
 - **Dosavadní sešity, zdroje, chaty a podcasty** patří výchozímu vlastníkovi (`PRISTUP_VYCHOZI_VLASTNIK`, vy). Nic se nekopíruje.
 - **Nové adresy API** z budoucích verzí Open Notebooku služba přístup zakáže, dokud je nikdo nezařadí do pravidel (viz [PREVZETI-NOVE-VERZE.md](PREVZETI-NOVE-VERZE.md)).
-- **Přihlašovací stránka** Dexu je anglicky („Log in to Open Notebook“). Open Notebook za ní je česky.
+- **Přihlašovací stránka** má vzhled Open Notebooku: jedna obrazovka se jménem a heslem, pod nimi volba způsobu přihlášení (doménový účet / místní účet) a přepínač jazyka. Barvy se při generování konfigurace berou z Open Notebooku (`frontend/src/app/globals.css`), světlý / tmavý režim a jazyk sdílí s aplikací: jazyk zvolený při přihlášení platí i v aplikaci a naopak. Šablony jsou ve složce `deploy/spark/dex-web`.
 - **Správce serveru** (`user`, `sudo`) technicky vidí do databáze. Oddělení platí pro uživatele aplikace.
 
 **Předpoklad:** nejdřív proveďte v [README.md](README.md) oddíl **Vyhledávání zdrojů na webu (SearXNG)**. Sestaví se v něm image Open Notebooku s českým rozhraním a sdílením a do `.env` se doplní `SEARXNG_SECRET`.
@@ -613,6 +613,7 @@ cd /home/user/open-notebook/deploy/spark && sudo docker compose down nginx oauth
 | Aplikace chce heslo (přihlašovací stránka Open Notebooku) | Prohlížeč volá API mimo službu přístup. Zkontrolujte `API_URL` v `sudo docker compose config` (musí být `https://notebook.example.lab`) a obnovte stránku `Cmd+Shift+R`. |
 | „Tato funkce není v pravidlech přístupu povolená“ | Nová verze Open Notebooku přidala adresu API. Viz [PREVZETI-NOVE-VERZE.md](PREVZETI-NOVE-VERZE.md). |
 | „Tato osoba nemá účet v Open Notebooku“ při sdílení | Dotyčný se ještě nikdy nepřihlásil. Po prvním přihlášení ho dialog nabídne. |
+| Přihlašovací stránka hlásí „Přihlašovací služba neodpovídá“ | Dex neběží nebo nemá zvolený způsob přihlášení: `sudo docker logs on-dex 2>&1 \| tail -20`. |
 | Dex: „Login error“ po zadání hesla | `sudo docker logs on-dex 2>&1 \| tail -20`. `Invalid credentials` znamená špatné heslo `svc-notebook` v `.env`. `no such host` je problém s DNS (`UCS_DNS`). `x509` znamená, že chybí `ucs-root-ca.crt`. |
 | Smyčka přesměrování / „Unable to find a valid CSRF token“ | Smažte cookies pro `notebook.example.lab`. Zkontrolujte, že `OAUTH2_COOKIE_SECRET` má 32 znaků. |
 | `on-pristup` se restartuje | `sudo docker logs on-pristup 2>&1 \| tail -20`. `PRISTUP_TOKEN musí mít…` nebo `OPEN_NOTEBOOK_PASSWORD musí být…` znamená doplnit `.env`. `unable to open database file` znamená, že `ON_UID` / `ON_GID` neodpovídá vlastníkovi složky `/home/user/open-notebook-data/pristup`. |

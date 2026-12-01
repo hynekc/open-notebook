@@ -1,0 +1,120 @@
+{{ template "header.html" . }}
+
+<section class="on-card">
+  <h1 class="on-title" data-t="title">Přihlášení</h1>
+
+  <form id="on-login" class="on-form" method="post" autocomplete="on">
+    <div class="on-field">
+      <label id="on-login-label" for="login">Uživatelské jméno</label>
+      <input id="login" name="login" type="text" class="on-input" autocomplete="username" required autofocus>
+    </div>
+    <div class="on-field">
+      <label for="password" data-t="password">Heslo</label>
+      <input id="password" name="password" type="password" class="on-input" autocomplete="current-password" required>
+    </div>
+    <div id="on-error" class="on-error" role="alert" hidden></div>
+    <button id="on-submit" type="submit" class="on-btn" data-t="submit">Přihlásit se</button>
+  </form>
+
+  {{ if gt (len .Connectors) 1 }}
+  <fieldset class="on-methods">
+    <legend data-t="method">Způsob přihlášení</legend>
+    {{ range $i, $c := .Connectors }}
+    <label class="on-method">
+      <input type="radio" name="on-method" value="{{ $c.URL }}" data-id="{{ $c.ID }}" data-type="{{ $c.Type }}"
+{{ if eq $i 0 }} checked{{ end }}>
+      <span data-name="{{ $c.Name }}">{{ $c.Name }}</span>
+    </label>
+    {{ end }}
+  </fieldset>
+  {{ else }}
+    {{ range $c := .Connectors }}
+    <input type="radio" name="on-method" value="{{ $c.URL }}" data-id="{{ $c.ID }}" data-type="{{ $c.Type }}"
+ checked hidden>
+    {{ end }}
+  {{ end }}
+
+  <noscript>
+    <p class="on-note" data-t="noscript">Bez JavaScriptu zvolte způsob přihlášení:</p>
+    {{ range $c := .Connectors }}<p><a class="on-link" href="{{ $c.URL }}">{{ $c.Name }}</a></p>{{ end }}
+  </noscript>
+</section>
+
+<script>
+  (function () {
+    var PASSWORD_TYPES = ['ldap', 'local', 'keystone', 'atlassian-crowd'];
+    var form = document.getElementById('on-login');
+    var label = document.getElementById('on-login-label');
+    var login = document.getElementById('login');
+    var submit = document.getElementById('on-submit');
+    var error = document.getElementById('on-error');
+    var methods = Array.prototype.slice.call(document.querySelectorAll('input[name="on-method"]'));
+
+    function selected() {
+      return methods.filter(function (m) { return m.checked; })[0] || methods[0];
+    }
+    function showMethod() {
+      var m = selected();
+      if (!m) return;
+      label.textContent = window.onText(m.getAttribute('data-type') === 'local' ? 'email' : 'username');
+      login.setAttribute('autocomplete', m.getAttribute('data-type') === 'local' ? 'email' : 'username');
+      login.setAttribute('type', m.getAttribute('data-type') === 'local' ? 'email' : 'text');
+    }
+    // Naposledy použitý způsob přihlášení
+    try {
+      var last = localStorage.getItem('on-login-method');
+      methods.forEach(function (m) { if (m.getAttribute('data-id') === last) m.checked = true; });
+    } catch (e) {}
+    methods.forEach(function (m) {
+      m.addEventListener('change', function () {
+        try { localStorage.setItem('on-login-method', m.getAttribute('data-id')); } catch (e) {}
+        error.hidden = true;
+        showMethod();
+        login.focus();
+      });
+    });
+    showMethod();
+    // Přepnutí jazyka na stránce (texts.js) přepíše i popisek jména
+    window.onLanguageChanged = showMethod;
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var m = selected();
+      if (!m) return;
+      // Způsob bez hesla (např. přesměrování na jiný server): jen přejít
+      if (PASSWORD_TYPES.indexOf(m.getAttribute('data-type')) === -1) {
+        window.location.href = m.value;
+        return;
+      }
+      submit.disabled = true;
+      error.hidden = true;
+      // Adresa způsobu přihlášení založí v Dexu požadavek a přesměruje na jeho formulář
+      fetch(m.value, { credentials: 'same-origin', redirect: 'follow' })
+        .then(function (response) {
+          if (!response.ok || !/\/auth\/[^/]+\/login$/.test(new URL(response.url).pathname)) {
+            throw new Error('unexpected ' + response.status + ' ' + response.url);
+          }
+          var post = document.createElement('form');
+          post.method = 'post';
+          post.action = response.url;
+          post.style.display = 'none';
+          [['login', login.value], ['password', document.getElementById('password').value]].forEach(function (pair) {
+            var input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = pair[0];
+            input.value = pair[1];
+            post.appendChild(input);
+          });
+          document.body.appendChild(post);
+          post.submit();
+        })
+        .catch(function () {
+          submit.disabled = false;
+          error.textContent = window.onText('unavailable');
+          error.hidden = false;
+        });
+    });
+  })();
+</script>
+
+{{ template "footer.html" . }}
