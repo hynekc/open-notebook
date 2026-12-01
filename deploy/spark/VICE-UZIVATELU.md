@@ -323,10 +323,10 @@ cd /home/user/open-notebook/deploy/spark && cp .env /home/user/open-notebook-dat
 Doplnění chybějících řádků (už existující řádky zůstanou beze změny):
 
 ```bash
-cd /home/user/open-notebook/deploy/spark && for K in ON_HOSTNAME OAUTH2_CLIENT_SECRET OAUTH2_COOKIE_SECRET SSO_PRIHLASENI_PLATI LDAP_ZAPNUTO LDAP_NAZEV LDAP_HOST UCS_DNS LDAP_BIND_DN LDAP_BIND_PW LDAP_USERS_DN LDAP_FILTR LDAP_EMAIL_PRIPONA PRISTUP_TOKEN PRISTUP_VYCHOZI_VLASTNIK PRISTUP_SPRAVCI ON_MAX_UPLOAD_MB; do grep -q "^$K=" .env || grep -m1 "^$K=" .env.example >> .env; done && grep -q '^# COMPOSE_FILE=\|^COMPOSE_FILE=' .env || echo '# COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml' >> .env && sed -i 's#^\(\# \)\{0,1\}COMPOSE_FILE=.*#\# COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml#' .env && echo DOPLNENO
+cd /home/user/open-notebook/deploy/spark && for K in ON_HOSTNAME OAUTH2_CLIENT_SECRET OAUTH2_COOKIE_SECRET SSO_PRIHLASENI_PLATI LDAP_ZAPNUTO LDAP_NAZEV LDAP_HOST UCS_DNS LDAP_BIND_DN LDAP_BIND_PW LDAP_USERS_DN LDAP_FILTR LDAP_EMAIL_PRIPONA PRISTUP_TOKEN PRISTUP_VYCHOZI_VLASTNIK PRISTUP_SPRAVCI ON_MAX_UPLOAD_MB; do grep -q "^$K=" .env || grep -m1 "^$K=" .env.example >> .env; done && (grep -q '^# COMPOSE_FILE=\|^COMPOSE_FILE=' .env || echo '# COMPOSE_FILE=docker-compose.yml:docker-compose.vice-uzivatelu.yml' >> .env) && grep -c -E '^(ON_HOSTNAME|LDAP_HOST|PRISTUP_TOKEN)=' .env && echo DOPLNENO
 ```
 
-**Očekávaný výstup:** `DOPLNENO`
+**Očekávaný výstup:** `3` a `DOPLNENO`
 
 Ukázkové hodnoty nahraďte svými (doména, LDAP, DNS UCS):
 
@@ -339,7 +339,7 @@ V editoru zkontrolujte a upravte řádky `ON_HOSTNAME`, `LDAP_HOST`, `UCS_DNS`, 
 Vygenerování tajemství (prázdné hodnoty se vyplní, existující zůstanou):
 
 ```bash
-cd /home/user/open-notebook/deploy/spark && sed -i "s/^OAUTH2_CLIENT_SECRET=$/OAUTH2_CLIENT_SECRET=$(openssl rand -hex 16)/; s/^OAUTH2_COOKIE_SECRET=$/OAUTH2_COOKIE_SECRET=$(openssl rand -hex 16)/; s/^PRISTUP_TOKEN=$/PRISTUP_TOKEN=$(openssl rand -hex 24)/" .env && echo TAJEMSTVI_OK
+cd /home/user/open-notebook/deploy/spark && for K in OAUTH2_CLIENT_SECRET:16 OAUTH2_COOKIE_SECRET:16 PRISTUP_TOKEN:24; do N=${K%%:*}; D=${K##*:}; grep -q "^$N=[[:space:]]*$" .env && sed -i "s/^$N=.*/$N=$(openssl rand -hex $D)/" .env; true; done && echo TAJEMSTVI_OK
 ```
 
 **Očekávaný výstup:** `TAJEMSTVI_OK`
@@ -347,15 +347,15 @@ cd /home/user/open-notebook/deploy/spark && sed -i "s/^OAUTH2_CLIENT_SECRET=$/OA
 Heslo `svc-notebook` z kroku 3. Na výzvu ho vložte, při psaní se nezobrazuje:
 
 ```bash
-cd /home/user/open-notebook/deploy/spark && read -rs -p 'Heslo svc-notebook: ' P && echo && sed -i "s/^LDAP_BIND_PW=.*/LDAP_BIND_PW=$P/" .env && unset P && echo HESLO_ULOZENO
+cd /home/user/open-notebook/deploy/spark && read -rs -p 'Heslo svc-notebook: ' P && echo && test -n "$P" && sed -i "s/^LDAP_BIND_PW=.*/LDAP_BIND_PW=$P/" .env && unset P && echo HESLO_ULOZENO
 ```
 
 **Očekávaný výstup:** `HESLO_ULOZENO`
 
-Vlastník dosavadních sešitů a správce. `jnovak@example.lab` nahraďte `<vaše jméno v UCS>@<LDAP_EMAIL_PRIPONA>`:
+Vlastník dosavadních sešitů a správce. Na výzvu napište své uživatelské jméno v UCS (bez `@` a domény), e-mail se složí s `LDAP_EMAIL_PRIPONA` (zde `example.lab`):
 
 ```bash
-cd /home/user/open-notebook/deploy/spark && sed -i "s/^PRISTUP_VYCHOZI_VLASTNIK=.*/PRISTUP_VYCHOZI_VLASTNIK=jnovak@example.lab/; s/^PRISTUP_SPRAVCI=.*/PRISTUP_SPRAVCI=jnovak@example.lab/" .env && echo VLASTNIK_OK
+cd /home/user/open-notebook/deploy/spark && read -r -p 'Vaše uživatelské jméno v UCS: ' J && test -n "$J" && sed -i "s/^PRISTUP_VYCHOZI_VLASTNIK=.*/PRISTUP_VYCHOZI_VLASTNIK=$J@example.lab/; s/^PRISTUP_SPRAVCI=.*/PRISTUP_SPRAVCI=$J@example.lab/" .env && unset J && echo VLASTNIK_OK
 ```
 
 **Očekávaný výstup:** `VLASTNIK_OK`
@@ -402,10 +402,14 @@ Uživatelé z UCS se nikam nezapisují, stačí, když se přihlásí. Pokud mí
 Otisk hesla. Heslo se zadá dvakrát a nikam se neuloží:
 
 ```bash
-sudo docker run --rm -it httpd:2.4-alpine htpasswd -nBC 12 x | cut -d: -f2 | tr -d '\r\n' && echo
+sudo -v
 ```
 
-**Očekávaný výstup:** výzvy `New password:` a `Re-type new password:`, pak řádek začínající `$2y$12$`.
+```bash
+cd /home/user/open-notebook/deploy/spark && read -rs -p 'Heslo nového místního účtu: ' P && echo && printf '%s\n' "$P" | sudo -n docker run --rm -i httpd:2.4-alpine htpasswd -niBC 12 x | cut -d: -f2; unset P
+```
+
+**Očekávaný výstup:** výzva `Heslo nového místního účtu:` (heslo se při psaní nezobrazuje), pak řádek začínající `$2y$12$`.
 
 ```bash
 cd /home/user/open-notebook/deploy/spark && test -f uzivatele.conf || cp uzivatele.conf.example uzivatele.conf && chmod 600 uzivatele.conf && nano uzivatele.conf
