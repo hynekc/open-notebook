@@ -1,5 +1,7 @@
 """Tests for web search (open_notebook/utils/web_search.py, api/routers/web_search.py)."""
 
+from typing import Any
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -88,7 +90,7 @@ class TestEndpoint:
 
     def test_success_passes_query_and_language(self, client, monkeypatch):
         monkeypatch.setenv(ws.WEB_SEARCH_URL_ENV, "http://searxng:8080")
-        seen = {}
+        seen: dict[str, Any] = {}
 
         def handler(request: httpx.Request) -> httpx.Response:
             seen["url"] = str(request.url)

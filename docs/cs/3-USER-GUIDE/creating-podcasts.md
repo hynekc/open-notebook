@@ -76,6 +76,7 @@ Karta **Epizody** třídí epizody do skupin **Právě se zpracovává**, **Ve f
 
 Každá karta epizody obsahuje:
 - **přehrávač zvuku** (u hotových epizod),
+- **Stáhnout** (u hotových epizod): uloží epizodu jako soubor `.mp3` pojmenovaný podle epizody. Stejné tlačítko je i v **Podrobnostech** vedle přehrávače. Hodí se v Safari, jehož přehrávač stahování nenabízí,
 - **Podrobnosti** se **Shrnutím** epizody (použité profily a modely), **Osnovou** a **Scénářem**,
 - **Smazat** (odstraní epizodu i její zvukový soubor),
 - **Zkusit znovu** (u neúspěšných epizod): smaže neúspěšnou epizodu a odešle novou úlohu se stejným názvem, obsahem, profilem epizody a profilem mluvčích, s aktuálním nastavením profilů (takže můžete opravit profil a pak to zkusit znovu). **Doplňující pokyny** epizody se nezachovají.

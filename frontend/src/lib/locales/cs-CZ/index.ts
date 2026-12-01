@@ -805,6 +805,7 @@ export const csCZ = {
     failedToDelete: "Podcast se nepodařilo smazat",
     retry: "Zkusit znovu",
     retrying: "Opakuje se…",
+    downloadEpisode: "Stáhnout „{{name}}“",
     retryStarted: "Opakování spuštěno",
     retryStartedDesc: "Byla odeslána nová úloha tvorby podcastu.",
     failedToRetry: "Epizodu se nepodařilo zopakovat",
