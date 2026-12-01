@@ -52,7 +52,7 @@ Pokud nová verze přidala texty do `frontend/src/lib/locales/en-US/index.ts`, d
 
 ## 2. Server: nasazení
 
-Skript `aktualizovat.sh` udělá vše v jednom běhu a v tomto pořadí: stáhne novou verzi (`git pull`), sestaví image (Open Notebook a v režimu více uživatelů i službu přístup), spustí kontejnery znovu a ověří, že v nich běží právě stažený commit. Commit zapíše do image jako štítek `open-notebook.commit`. Při jakékoli chybě skončí řádkem `AKTUALIZACE_CHYBA`.
+Skript `aktualizovat.sh` udělá vše v jednom běhu a v tomto pořadí: stáhne novou verzi (`git pull`), v režimu více uživatelů znovu vygeneruje konfiguraci přihlašování (`generovat-vice-uzivatelu.py`: nginx, Dex, přihlašovací stránka), sestaví image (Open Notebook a v režimu více uživatelů i službu přístup), spustí kontejnery znovu (v režimu více uživatelů i Dex a nginx) a ověří, že v nich běží právě stažený commit. Commit zapíše do image jako štítek `open-notebook.commit`. Při jakékoli chybě skončí řádkem `AKTUALIZACE_CHYBA`.
 
 **Stroj:** spark-host · **Složka:** `/home/user/open-notebook/deploy/spark` · **Terminál:** SSH
 

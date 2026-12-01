@@ -31,15 +31,28 @@ echo "$(cas) verze $ON_COMMIT: $(git --no-pager log -1 --format=%s)"
 
 SLUZBY=$(sudo -n env ON_COMMIT="$ON_COMMIT" docker compose config --services)
 CILE=(open_notebook)
+VICE_UZIVATELU=0
 if grep -qx pristup <<<"$SLUZBY"; then
 	CILE+=(pristup)
+	VICE_UZIVATELU=1
+fi
+
+if [ "$VICE_UZIVATELU" -eq 1 ]; then
+	# Konfigurace nginx a Dexu a přihlašovací stránka z aktuální verze
+	echo "$(cas) generuji konfiguraci přihlašování"
+	python3 generovat-vice-uzivatelu.py
 fi
 
 echo "$(cas) sestavuji ${CILE[*]} (obvykle 5–15 minut)"
 sudo -n env ON_COMMIT="$ON_COMMIT" docker compose build "${CILE[@]}"
 
-echo "$(cas) spouštím znovu ${CILE[*]}"
-sudo -n env ON_COMMIT="$ON_COMMIT" docker compose up -d --force-recreate "${CILE[@]}"
+SPUSTIT=("${CILE[@]}")
+if [ "$VICE_UZIVATELU" -eq 1 ]; then
+	# Dex a nginx čtou vygenerované soubory jen při startu
+	SPUSTIT+=(dex nginx)
+fi
+echo "$(cas) spouštím znovu ${SPUSTIT[*]}"
+sudo -n env ON_COMMIT="$ON_COMMIT" docker compose up -d --force-recreate "${SPUSTIT[@]}"
 
 # Se zapnutým Doclingem se při startu kontejneru doinstalovává (minuty)
 echo "$(cas) čekám, až API odpoví (se zapnutým Doclingem i 20 minut)"
