@@ -57,6 +57,8 @@ interface ChatPanelProps {
   notebookId?: string
   // Shown instead of the default hint while the chat has no messages
   emptyState?: ReactNode
+  // Shown above the messages (e.g. the notebook title and summary)
+  leading?: ReactNode
 }
 
 export function ChatPanel({
@@ -78,6 +80,7 @@ export function ChatPanel({
   notebookContextStats,
   notebookId,
   emptyState,
+  leading,
 }: ChatPanelProps) {
   const { t } = useTranslation()
   const [sessionManagerOpen, setSessionManagerOpen] = useState(false)
@@ -150,9 +153,10 @@ export function ChatPanel({
       <CardContent className="flex-1 flex flex-col min-h-0 p-0">
         <ScrollArea className="flex-1 min-h-0 px-4" ref={scrollAreaRef}>
           <div className="space-y-4 py-4">
+            {leading}
             {messages.length === 0 && emptyState ? (
               emptyState
-            ) : messages.length === 0 ? (
+            ) : messages.length === 0 && leading ? null : messages.length === 0 ? (
               <div className="text-center text-muted-foreground py-8">
                 <Bot className="h-12 w-12 mx-auto mb-4 opacity-50" />
                 <p className="text-sm">

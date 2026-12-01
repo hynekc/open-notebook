@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation'
 import { AppShell } from '@/components/layout/AppShell'
 import { NotebookHeader } from '../components/NotebookHeader'
 import { SourcesColumn } from '../components/SourcesColumn'
-import { NotesColumn } from '../components/NotesColumn'
+import { StudioColumn } from '@/components/studio/StudioColumn'
 import { ChatColumn } from '../components/ChatColumn'
 import { useNotebook } from '@/lib/hooks/use-notebooks'
 import { useNotebookSources } from '@/lib/hooks/use-sources'
@@ -207,7 +207,8 @@ export default function NotebookPage() {
                   />
                 )}
                 {mobileActiveTab === 'notes' && (
-                  <NotesColumn
+                  <StudioColumn
+                    sourceSelections={contextSelections.sources}
                     notes={notes}
                     isLoading={notesLoading}
                     notebookId={notebookId}
@@ -237,7 +238,7 @@ export default function NotebookPage() {
             {/* Sources Column */}
             <div className={cn(
               'transition-all duration-150',
-              sourcesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-1/3'
+              sourcesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-[26%]'
             )}>
               <SourcesColumn
                 sources={sources}
@@ -254,12 +255,23 @@ export default function NotebookPage() {
               />
             </div>
 
-            {/* Notes Column */}
+            {/* Chat Column - in the middle, takes remaining space */}
+            <div className="transition-all duration-150 flex-1 min-w-0">
+              <ChatColumn
+                notebookId={notebookId}
+                contextSelections={contextSelections}
+                sources={sources}
+                sourcesLoading={sourcesLoading}
+              />
+            </div>
+
+            {/* Studio Column - generated outputs and notes on the right */}
             <div className={cn(
-              'transition-all duration-150',
-              notesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-1/3'
+              'transition-all duration-150 lg:pr-6 lg:-mr-6',
+              notesCollapsed ? 'w-12 flex-shrink-0' : 'flex-none basis-[30%]'
             )}>
-              <NotesColumn
+              <StudioColumn
+                sourceSelections={contextSelections.sources}
                 notes={notes}
                 isLoading={notesLoading}
                 notebookId={notebookId}
@@ -267,16 +279,6 @@ export default function NotebookPage() {
                 contextSelections={contextSelections.notes}
                 onContextModeChange={handleNoteContextModeChange}
                 onBulkContextModeChange={handleBulkNoteContext}
-              />
-            </div>
-
-            {/* Chat Column - always expanded, takes remaining space */}
-            <div className="transition-all duration-150 flex-1 min-w-0 lg:pr-6 lg:-mr-6">
-              <ChatColumn
-                notebookId={notebookId}
-                contextSelections={contextSelections}
-                sources={sources}
-                sourcesLoading={sourcesLoading}
               />
             </div>
           </div>

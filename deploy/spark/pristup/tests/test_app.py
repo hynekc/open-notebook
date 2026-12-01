@@ -172,6 +172,12 @@ class FalesneApi:
                 return JSONResponse({"summary": "S", "notebook_name": "N"})
             return JSONResponse({"summary": "S"})
 
+        async def studio(request: Request):
+            await zaznam(request)
+            ident = api.nove("note")
+            api.poznamky[ident] = {"id": ident, "nb": request.path_params["id"]}
+            return JSONResponse({"id": ident, "title": "Kartičky"})
+
         async def poznamka(request: Request):
             await zaznam(request)
             return JSONResponse(api.poznamky[request.path_params["id"]])
@@ -223,6 +229,7 @@ class FalesneApi:
                 Route("/api/notebooks", sesity, methods=["GET", "POST"]),
                 Route("/api/notebooks/{id}", sesit, methods=["GET", "PUT", "DELETE"]),
                 Route("/api/notebooks/{id}/guide", pruvodce, methods=["GET", "POST"]),
+                Route("/api/notebooks/{id}/studio", studio, methods=["POST"]),
                 Route(
                     "/api/notebooks/{nb}/sources/{src}",
                     clen,
@@ -907,3 +914,37 @@ def test_pruvodce_sesitu_cte_ctenar_generuje_editor(prostredi):
     prubeh = "/api/notes/generate/progress/pruvodce-jana"
     assert tc.get(prubeh, headers=jako(JANA)).status_code == 200
     assert tc.get(prubeh, headers=jako(PETR)).status_code == 404
+
+
+def test_studio_generuje_editor_a_vystup_patri_autorovi(prostredi):
+    _, tc = prostredi
+    prihlas_vsechny(tc)
+    nb = tc.post("/api/notebooks", json={"name": "Janin"}, headers=jako(JANA)).json()[
+        "id"
+    ]
+    cesta = f"/api/notebooks/{nb}/studio"
+    assert (
+        tc.post(cesta, json={"kind": "flashcards"}, headers=jako(PETR)).status_code
+        == 404
+    )
+    sdilej(tc, JANA, nb, [{"komu": PETR, "role": "ctenar"}])
+    assert (
+        tc.post(cesta, json={"kind": "flashcards"}, headers=jako(PETR)).status_code
+        == 403
+    )
+    sdilej(tc, JANA, nb, [{"komu": PETR, "role": "editor"}])
+    odpoved = tc.post(
+        cesta,
+        json={"kind": "mindmap", "progress_id": "studio-petr-1"},
+        headers=jako(PETR),
+    )
+    assert odpoved.status_code == 200
+    poznamka = odpoved.json()["id"]
+    assert tc.get(f"/api/notes/{poznamka}", headers=jako(PETR)).status_code == 200
+    assert tc.get(f"/api/notes/{poznamka}", headers=jako(JANA)).status_code == 200
+    assert (
+        tc.get(
+            "/api/notes/generate/progress/studio-petr-1", headers=jako(JANA)
+        ).status_code
+        == 404
+    )

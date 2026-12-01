@@ -570,6 +570,21 @@ async def sesit_pruvodce_generuj(
     return s.proud(odpoved)
 
 
+@obsluha("sesit_studio")
+async def sesit_studio(
+    s: Sluzba, request: Request, u: Uzivatel, p: Prava, par: dict[str, str]
+) -> Response:
+    # Výstup Studia je nová poznámka sešitu: jen editor, autorem je ten, kdo ji vytvořil
+    await p.vyzaduj_sesit(par["notebook_id"], "editor")
+    telo, data = await _json_telo(request)
+    _zapis_prubeh(s, u, data.get("progress_id"))
+    odpoved, vysledek = await s.predej_json(request, telo)
+    if odpoved.status_code < 300 and isinstance(vysledek, dict) and vysledek.get("id"):
+        s.db.zapis_vlastnika(normalizuj_id(vysledek["id"], "note"), "poznamka", u.email)
+        s.zapis_ulohy(u, vysledek)
+    return s.json_odpoved(odpoved, vysledek)
+
+
 @obsluha("sesit_uprav")
 async def sesit_uprav(
     s: Sluzba, request: Request, u: Uzivatel, p: Prava, par: dict[str, str]

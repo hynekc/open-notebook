@@ -111,7 +111,7 @@ export function ChatColumn({ notebookId, contextSelections, sources, sourcesLoad
       loadingSessions={chat.loadingSessions}
       notebookContextStats={contextStats}
       notebookId={notebookId}
-      emptyState={
+      leading={
         <NotebookGuide
           notebookId={notebookId}
           sources={sources}

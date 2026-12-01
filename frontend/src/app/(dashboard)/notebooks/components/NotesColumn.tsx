@@ -15,6 +15,8 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { Badge } from '@/components/ui/badge'
 import { NoteEditorDialog } from './NoteEditorDialog'
+import { StudioViewerDialog } from '@/components/studio/StudioViewerDialog'
+import { studioKind, studioKindLabel, studioPreview } from '@/lib/studio'
 import { GenerateNoteDialog } from './GenerateNoteDialog'
 import { getDateLocale } from '@/lib/utils/date-locale'
 import { cn } from '@/lib/utils'
@@ -52,6 +54,8 @@ export function NotesColumn({
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingNote, setEditingNote] = useState<NoteResponse | undefined>()
   const [generateOpen, setGenerateOpen] = useState(false)
+  // Studio outputs (flashcards, mind map, summaries) open in their viewer
+  const [viewedNote, setViewedNote] = useState<NoteResponse | undefined>()
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [noteToDelete, setNoteToDelete] = useState<string | null>(null)
 
@@ -71,6 +75,10 @@ export function NotesColumn({
   }
 
   const handleOpenEditor = (note?: NoteResponse) => {
+    if (note && studioKind(note.content)) {
+      setViewedNote(note)
+      return
+    }
     setEditingNote(note)
     setEditorOpen(true)
   }
@@ -97,12 +105,12 @@ export function NotesColumn({
       >
         <Card className="h-full flex flex-col flex-1 overflow-hidden">
           <CardHeader className="pb-3 flex-shrink-0">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
                 <span aria-hidden className="h-3.5 w-[3px] rounded-full bg-gold" />
                 {notesLabel}
               </CardTitle>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {onBulkContextModeChange && notes && notes.length > 0 && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -167,7 +175,11 @@ export function NotesColumn({
                           <User className="h-4 w-4 text-muted-foreground" />
                         )}
                         <Badge variant="secondary" className="text-xs">
-                          {note.note_type === 'ai' ? t('common.aiGenerated') : t('common.human')}
+                          {studioKind(note.content)
+                            ? studioKindLabel(t, studioKind(note.content)!)
+                            : note.note_type === 'ai'
+                              ? t('common.aiGenerated')
+                              : t('common.human')}
                         </Badge>
                       </div>
 
@@ -225,7 +237,7 @@ export function NotesColumn({
 
                     {note.content && (
                       <p className="text-sm text-muted-foreground line-clamp-3 break-all">
-                        {note.content}
+                        {studioKind(note.content) ? studioPreview(note.content) : note.content}
                       </p>
                     )}
                   </div>
@@ -241,6 +253,12 @@ export function NotesColumn({
         onOpenChange={setGenerateOpen}
         notebookId={notebookId}
         sources={sources}
+      />
+
+      <StudioViewerDialog
+        note={viewedNote}
+        open={!!viewedNote}
+        onOpenChange={(open) => !open && setViewedNote(undefined)}
       />
 
       <NoteEditorDialog

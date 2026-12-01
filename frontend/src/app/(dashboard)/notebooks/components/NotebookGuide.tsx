@@ -10,6 +10,7 @@ import { useGenerateNotebookGuide, useNotebookGuide } from '@/lib/hooks/use-note
 import { useNoteGenerationProgress } from '@/lib/hooks/use-notes'
 import { useNotebookAccess } from '@/lib/hooks/use-sharing'
 import { useTranslation } from '@/lib/hooks/use-translation'
+import { formatDate } from '@/lib/utils/date-locale'
 import { GenerateNoteProgress } from './GenerateNoteProgress'
 
 const GUIDE_STAGES = ['sources', 'selecting', 'writing'] as const
@@ -35,7 +36,7 @@ interface NotebookGuideProps {
  * name gets the suggested title.
  */
 export function NotebookGuide({ notebookId, sources, onAsk }: NotebookGuideProps) {
-  const { t } = useTranslation()
+  const { t, language } = useTranslation()
   const { data: notebook } = useNotebook(notebookId)
   const { data: guide, isLoading, isError } = useNotebookGuide(notebookId)
   const generate = useGenerateNotebookGuide(notebookId)
@@ -77,9 +78,25 @@ export function NotebookGuide({ notebookId, sources, onAsk }: NotebookGuideProps
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLoading, isError, guide, notebook, canEdit, sourcesWithText, untitled, generate.isPending])
 
+  // Top of the chat, like in NotebookLM: mark, notebook name, sources and date
+  const header = notebook ? (
+    <header className="space-y-2 pt-2">
+      <span className="flex items-center gap-[3px]" aria-hidden="true">
+        <span className="size-[11px] rounded-[3px] bg-fern" />
+        <span className="size-[11px] rounded-[3px] bg-gold" />
+        <span className="size-[11px] rounded-[3px] bg-teal" />
+      </span>
+      <h2 className="font-display text-2xl font-semibold leading-tight text-foreground">{notebook.name}</h2>
+      <p className="text-xs text-muted-foreground">
+        {t('notebooks.guideMeta', { count: sources.length, date: formatDate(notebook.created, language) })}
+      </p>
+    </header>
+  ) : null
+
   if (generate.isPending && run) {
     return (
-      <div className="py-4">
+      <div className="space-y-4 py-2">
+        {header}
         <GenerateNoteProgress
           progress={progress}
           startedAt={run.startedAt}
@@ -93,7 +110,9 @@ export function NotebookGuide({ notebookId, sources, onAsk }: NotebookGuideProps
 
   if (!guide) {
     return (
-      <div className="text-center text-muted-foreground py-8">
+      <div className="space-y-4 py-2">
+        {header}
+      <div className="text-center text-muted-foreground py-6">
         <Sparkles className="h-10 w-10 mx-auto mb-4 opacity-50" />
         <p className="text-sm">
           {sourcesWithText === 0 ? t('notebooks.guideNoSources') : t('chat.startConversationNotebook')}
@@ -105,6 +124,7 @@ export function NotebookGuide({ notebookId, sources, onAsk }: NotebookGuideProps
           </Button>
         )}
       </div>
+      </div>
     )
   }
 
@@ -114,6 +134,7 @@ export function NotebookGuide({ notebookId, sources, onAsk }: NotebookGuideProps
 
   return (
     <section className="space-y-4 py-2" aria-label={t('notebooks.guideTitle')}>
+      {header}
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-sm font-semibold">{t('notebooks.guideTitle')}</h3>
         {canEdit && (

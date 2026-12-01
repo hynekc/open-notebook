@@ -94,6 +94,7 @@ PRAVIDLA: dict[tuple[str, str], str] = {
     ("DELETE", "/api/notebooks/{notebook_id}"): "sesit_smaz",
     ("GET", "/api/notebooks/{notebook_id}/guide"): "sesit_pruvodce_cti",
     ("POST", "/api/notebooks/{notebook_id}/guide"): "sesit_pruvodce_generuj",
+    ("POST", "/api/notebooks/{notebook_id}/studio"): "sesit_studio",
     ("GET", "/api/notebooks/{notebook_id}/delete-preview"): "sesit_vlastnik",
     ("POST", "/api/notebooks/{notebook_id}/sources/{source_id}"): "sesit_pridej_zdroj",
     (

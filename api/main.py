@@ -54,6 +54,7 @@ from api.routers import (
     source_chat,
     sources,
     speaker_profiles,
+    studio,
     transformations,
     web_search,
 )
@@ -487,6 +488,7 @@ app.include_router(capabilities.router, prefix="/api", tags=["capabilities"])
 app.include_router(languages.router, prefix="/api", tags=["languages"])
 app.include_router(web_search.router, prefix="/api", tags=["web-search"])
 app.include_router(notebook_guide.router, prefix="/api", tags=["notebooks"])
+app.include_router(studio.router, prefix="/api", tags=["studio"])
 
 
 @app.get("/")
