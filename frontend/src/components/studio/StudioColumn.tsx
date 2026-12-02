@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
-import { Eye, FileText, GalleryVerticalEnd, ListChecks, MoreVertical, Network, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
+import { BarChart3, Eye, FileText, GalleryVerticalEnd, ListChecks, MoreVertical, Network, Presentation, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
 import type { NoteResponse, SourceListResponse } from '@/lib/types/api'
 import type { ContextMode } from '@/lib/types/notebook-context'
 import { Button } from '@/components/ui/button'
@@ -34,6 +34,8 @@ const KIND_ICONS: Record<StudioKind, { icon: LucideIcon; color: string }> = {
   summary_detailed: { icon: FileText, color: 'text-teal' },
   flashcards: { icon: GalleryVerticalEnd, color: 'text-gold' },
   quiz: { icon: ListChecks, color: 'text-type-video' },
+  presentation: { icon: Presentation, color: 'text-sage' },
+  infographic: { icon: BarChart3, color: 'text-gold' },
   mindmap: { icon: Network, color: 'text-sage' },
 }
 

@@ -9,10 +9,46 @@ export type StudioKind =
   | 'flashcards'
   | 'quiz'
   | 'mindmap'
+  | 'presentation'
+  | 'infographic'
   | 'summary_brief'
   | 'summary_detailed'
 
 export type StudioDifficulty = 'easy' | 'medium' | 'hard'
+export type DeckFormat = 'detailed' | 'presenter'
+export type DeckLength = 'short' | 'default'
+export type InfographicOrientation = 'landscape' | 'portrait' | 'square'
+export type InfographicStyle = 'auto' | 'clean' | 'bold' | 'dark' | 'pastel'
+export type InfographicDetail = 'brief' | 'standard' | 'detailed'
+
+export type Slide =
+  | { type: 'section'; title: string; notes?: string }
+  | { type: 'bullets'; title: string; bullets: string[]; notes?: string }
+  | {
+      type: 'two_columns'
+      title: string
+      left_title: string
+      left: string[]
+      right_title: string
+      right: string[]
+      notes?: string
+    }
+  | { type: 'stats'; title: string; stats: { value: string; label: string }[]; notes?: string }
+  | { type: 'quote'; title: string; quote: string; source?: string; notes?: string }
+
+export interface PresentationData {
+  title: string
+  subtitle?: string
+  slides: Slide[]
+}
+
+export interface InfographicData {
+  title: string
+  subtitle?: string
+  stats: { value: string; label: string }[]
+  sections: { heading: string; icon: string; text: string; points: string[] }[]
+  takeaway?: string
+}
 
 /** How an output was made: shown by "Show prompt and sources" */
 export interface StudioMeta {
@@ -25,6 +61,12 @@ export interface StudioMeta {
   count?: number | null
   sources?: { id: string; title: string }[]
   feedback?: 'good' | 'bad' | null
+  deck_format?: DeckFormat | null
+  length?: DeckLength | null
+  outline_reviewed?: boolean | null
+  orientation?: InfographicOrientation | null
+  visual_style?: InfographicStyle | null
+  detail?: InfographicDetail | null
 }
 
 export interface QuizQuestion {
@@ -62,7 +104,16 @@ export interface MindMapData {
 
 const MARKER = /^<!--\s*open-notebook-studio:([a-z_]+)(?:\s+sources=(\d+))?\s*-->\s*/
 const DATA_BLOCK = /```json open-notebook-studio\n([\s\S]*?)\n```\s*$/
-const KINDS: StudioKind[] = ['report', 'flashcards', 'quiz', 'mindmap', 'summary_brief', 'summary_detailed']
+const KINDS: StudioKind[] = [
+  'report',
+  'flashcards',
+  'quiz',
+  'mindmap',
+  'presentation',
+  'infographic',
+  'summary_brief',
+  'summary_detailed',
+]
 
 export function studioKind(content?: string | null): StudioKind | null {
   const match = content?.match(MARKER)
@@ -172,5 +223,9 @@ export function studioKindLabel(t: (key: string) => string, kind: StudioKind): s
       return t('studio.kindReport')
     case 'mindmap':
       return t('studio.kindMindmap')
+    case 'presentation':
+      return t('studio.kindPresentation')
+    case 'infographic':
+      return t('studio.kindInfographic')
   }
 }

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   Check,
@@ -41,6 +41,8 @@ import {
 import type { NoteResponse } from '@/lib/types/api'
 import { downloadBlob, fileNameFrom } from '@/lib/utils/download'
 import { cn } from '@/lib/utils'
+import { svgMarkup, svgToPng } from './InfographicViewer'
+import { printSlides } from './SlidesViewer'
 import { StudioOutputBody } from './StudioOutputBody'
 import { StudioViewerDialog } from './StudioViewerDialog'
 
@@ -86,6 +88,7 @@ export function StudioOutputView({ note, onClose, onDelete }: StudioOutputViewPr
   const [showMeta, setShowMeta] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [savingFeedback, setSavingFeedback] = useState(false)
+  const body = useRef<HTMLDivElement>(null)
 
   const content = full?.content ?? note.content
   const shown = full ?? note
@@ -105,8 +108,20 @@ export function StudioOutputView({ note, onClose, onDelete }: StudioOutputViewPr
     setRenaming(false)
   }
 
-  const download = async (format: 'docx' | 'md' | 'csv') => {
+  const download = async (format: 'docx' | 'md' | 'csv' | 'pptx' | 'pdf' | 'png' | 'svg') => {
     try {
+      if (format === 'pdf') {
+        if (!printSlides(shown.title || kindLabel, body.current)) toast.error(t('studio.downloadFailed'))
+        return
+      }
+      if (format === 'png' || format === 'svg') {
+        const svg = body.current?.querySelector<SVGSVGElement>('svg[data-infographic]')
+        if (!svg) throw new Error('no infographic')
+        const blob =
+          format === 'png' ? await svgToPng(svg) : new Blob([svgMarkup(svg)], { type: 'image/svg+xml;charset=utf-8' })
+        downloadBlob(blob, fileNameFrom(shown.title, format))
+        return
+      }
       if (format === 'csv') {
         if (csv) downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), fileNameFrom(shown.title, 'csv'))
         return
@@ -190,6 +205,18 @@ export function StudioOutputView({ note, onClose, onDelete }: StudioOutputViewPr
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {kind === 'presentation' && (
+              <>
+                <DropdownMenuItem onClick={() => void download('pptx')}>{t('studio.downloadPptx')}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void download('pdf')}>{t('studio.downloadPdf')}</DropdownMenuItem>
+              </>
+            )}
+            {kind === 'infographic' && (
+              <>
+                <DropdownMenuItem onClick={() => void download('png')}>{t('studio.downloadPng')}</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => void download('svg')}>{t('studio.downloadSvg')}</DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuItem onClick={() => void download('docx')}>{t('studio.downloadDocx')}</DropdownMenuItem>
             <DropdownMenuItem onClick={() => void download('md')}>{t('studio.downloadMarkdown')}</DropdownMenuItem>
             {csv && <DropdownMenuItem onClick={() => void download('csv')}>{t('studio.downloadCsv')}</DropdownMenuItem>}
@@ -268,6 +295,44 @@ export function StudioOutputView({ note, onClose, onDelete }: StudioOutputViewPr
                     }`}
                 </p>
               )}
+              {meta.deck_format && (
+                <p>
+                  <span className="font-medium">{t('studio.metaSettings')}:</span>{' '}
+                  {[
+                    meta.deck_format === 'presenter' ? t('studio.deckPresenter') : t('studio.deckDetailed'),
+                    meta.length === 'short' ? t('studio.deckLengthShort') : t('studio.deckLengthDefault'),
+                    meta.outline_reviewed ? t('studio.metaOutlineReviewed') : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </p>
+              )}
+              {meta.orientation && (
+                <p>
+                  <span className="font-medium">{t('studio.metaSettings')}:</span>{' '}
+                  {[
+                    meta.orientation === 'portrait'
+                      ? t('studio.orientationPortrait')
+                      : meta.orientation === 'square'
+                        ? t('studio.orientationSquare')
+                        : t('studio.orientationLandscape'),
+                    meta.visual_style === 'clean'
+                      ? t('studio.styleClean')
+                      : meta.visual_style === 'bold'
+                        ? t('studio.styleBold')
+                        : meta.visual_style === 'dark'
+                          ? t('studio.styleDark')
+                          : meta.visual_style === 'pastel'
+                            ? t('studio.stylePastel')
+                            : t('studio.styleAuto'),
+                    meta.detail === 'brief'
+                      ? t('studio.detailBrief')
+                      : meta.detail === 'detailed'
+                        ? t('studio.detailDetailed')
+                        : t('studio.detailStandard'),
+                  ].join(' · ')}
+                </p>
+              )}
               {meta.sources && meta.sources.length > 0 && (
                 <div>
                   <p className="font-medium">{t('studio.sourcesLabel')}:</p>
@@ -283,7 +348,7 @@ export function StudioOutputView({ note, onClose, onDelete }: StudioOutputViewPr
         </div>
       )}
 
-      <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
+      <div ref={body} className="mt-3 min-h-0 flex-1 overflow-y-auto pr-1">
         {isLoading && !content ? (
           <div className="flex justify-center py-10">
             <LoadingSpinner />

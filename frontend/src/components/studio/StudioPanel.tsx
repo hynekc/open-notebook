@@ -35,11 +35,11 @@ export function StudioPanel({ notebookId, sources, sourceSelections }: StudioPan
     { id: 'flashcards', icon: GalleryVerticalEnd, label: t('studio.kindFlashcards') },
     { id: 'quiz', icon: ListChecks, label: t('studio.kindQuiz') },
     { id: 'mindmap', icon: Network, label: t('studio.kindMindmap') },
+    { id: 'presentation', icon: Presentation, label: t('studio.tilePresentation') },
+    { id: 'infographic', icon: ImageIcon, label: t('studio.tileInfographic') },
   ]
   const planned: { icon: LucideIcon; label: string }[] = [
-    { icon: Presentation, label: t('studio.tilePresentation') },
     { icon: Mic, label: t('studio.tilePodcast') },
-    { icon: ImageIcon, label: t('studio.tileInfographic') },
   ]
 
   return (

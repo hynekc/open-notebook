@@ -98,6 +98,7 @@ PRAVIDLA: dict[tuple[str, str], str] = {
     # Návrhy šablon a odhad doby zaměstnají model nebo čtou zdroje: jen editor
     ("POST", "/api/notebooks/{notebook_id}/studio/report-suggestions"): "sesit_uprav",
     ("POST", "/api/notebooks/{notebook_id}/studio/estimate"): "sesit_uprav",
+    ("POST", "/api/notebooks/{notebook_id}/studio/outline"): "sesit_uprav",
     # Konfigurace chatu sešitu: číst smí každý, kdo sešit vidí, měnit editor
     ("GET", "/api/notebooks/{notebook_id}/chat-config"): "sesit_cti",
     ("PUT", "/api/notebooks/{notebook_id}/chat-config"): "sesit_uprav",

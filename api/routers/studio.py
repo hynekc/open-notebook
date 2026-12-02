@@ -36,6 +36,7 @@ from pydantic import BaseModel, Field
 
 from api.models import NoteResponse
 from api.routers.notes import _generate_title, _set_progress, _sources_text
+from api.studio_pptx import presentation_pptx
 from open_notebook.ai.provision import provision_langchain_model
 from open_notebook.domain.notebook import Note, Notebook
 from open_notebook.exceptions import InvalidInputError, NotFoundError, OpenNotebookError
@@ -45,7 +46,14 @@ from open_notebook.utils.text_utils import clean_thinking_content, extract_text_
 router = APIRouter()
 
 StudioKind = Literal[
-    "summary_brief", "summary_detailed", "report", "flashcards", "quiz", "mindmap"
+    "summary_brief",
+    "summary_detailed",
+    "report",
+    "flashcards",
+    "quiz",
+    "mindmap",
+    "presentation",
+    "infographic",
 ]
 
 STUDIO_MARK = "open-notebook-studio"
@@ -169,6 +177,60 @@ FALLBACK_TITLES = {
     "flashcards": "Flashcards",
     "quiz": "Quiz",
     "mindmap": "Mind map",
+    "presentation": "Presentation",
+    "infographic": "Infographic",
+}
+
+SLIDE_TYPES = ("section", "bullets", "two_columns", "stats", "quote")
+SLIDE_SCHEMA = (
+    '{{"title": "...", "subtitle": "...", "slides": [{{"type": "bullets", '
+    '"title": "...", "bullets": ["..."], "notes": "..."}}]}}. Slide types: '
+    '"section" (only a title, opens a part), "bullets" (title, bullets), '
+    '"two_columns" (title, left_title, left: [...], right_title, right: [...]; '
+    'for comparisons), "stats" (title, stats: [{{"value": "...", "label": '
+    '"..."}}], 2 to 4 key figures from the sources), "quote" (title, quote, '
+    "source; a short exact quote from the sources). Every slide may have "
+    "notes. Do not add a title slide; it is made from title and subtitle."
+)
+DECK_FORMATS = {
+    "detailed": (
+        "a detailed presentation that can be read on its own: 3 to 6 bullets "
+        "per slide written as complete sentences; notes are optional"
+    ),
+    "presenter": (
+        "slides for a presenter: 3 to 5 short bullets per slide (at most 8 "
+        "words each); notes are required and say in 3 to 6 sentences what "
+        "the presenter tells the audience"
+    ),
+}
+DECK_LENGTHS = {"short": "6 to 8", "default": "10 to 14"}
+
+INFOGRAPHIC_ICONS = (
+    "alert",
+    "brain",
+    "chart",
+    "check",
+    "clock",
+    "cloud",
+    "database",
+    "document",
+    "factory",
+    "gear",
+    "lightbulb",
+    "lock",
+    "money",
+    "network",
+    "rocket",
+    "scale",
+    "server",
+    "shield",
+    "target",
+    "users",
+)
+INFOGRAPHIC_DETAIL = {
+    "brief": ("3", "one sentence", "no points"),
+    "standard": ("4 to 6", "1 to 2 sentences", "up to 3 short points"),
+    "detailed": ("6 to 8", "2 to 3 sentences", "up to 4 short points"),
 }
 
 SUGGESTIONS_PROMPT = (
@@ -198,6 +260,11 @@ def language_rule(language: Optional[str]) -> str:
     )
 
 
+class OutlineSlide(BaseModel):
+    title: str = Field(..., max_length=200)
+    points: List[str] = Field(default_factory=list, max_length=12)
+
+
 class StudioRequest(BaseModel):
     kind: StudioKind
     source_ids: Optional[List[str]] = Field(
@@ -221,6 +288,14 @@ class StudioRequest(BaseModel):
     language: Optional[str] = Field(
         None, max_length=10, description="Output language (app language code)"
     )
+    deck_format: Literal["detailed", "presenter"] = "detailed"
+    length: Literal["short", "default"] = "default"
+    outline: Optional[List[OutlineSlide]] = Field(
+        None, max_length=30, description="Reviewed outline the deck follows"
+    )
+    orientation: Literal["landscape", "portrait", "square"] = "landscape"
+    visual_style: Literal["auto", "clean", "bold", "dark", "pastel"] = "auto"
+    detail: Literal["brief", "standard", "detailed"] = "standard"
     progress_id: Optional[str] = Field(
         None,
         pattern=r"^[A-Za-z0-9-]{8,64}$",
@@ -231,6 +306,18 @@ class StudioRequest(BaseModel):
 class SourcesRequest(BaseModel):
     source_ids: Optional[List[str]] = None
     language: Optional[str] = Field(None, max_length=10)
+
+
+class OutlineRequest(SourcesRequest):
+    deck_format: Literal["detailed", "presenter"] = "detailed"
+    length: Literal["short", "default"] = "default"
+    focus: Optional[str] = Field(None, max_length=1000)
+    description: Optional[str] = Field(None, max_length=2000)
+
+
+class OutlineResponse(BaseModel):
+    title: str
+    slides: List[OutlineSlide]
 
 
 class ReportSuggestion(BaseModel):
@@ -383,6 +470,205 @@ def parse_suggestions(text: str) -> list[dict]:
     return suggestions[:MAX_SUGGESTIONS]
 
 
+def _strings(values: Any, limit: int, count: int) -> list[str]:
+    if not isinstance(values, list):
+        return []
+    cleaned = [" ".join(str(v or "").split())[:limit] for v in values[:count]]
+    return [v for v in cleaned if v]
+
+
+def _slide(item: Any) -> Optional[dict]:
+    if not isinstance(item, dict):
+        return None
+    kind = item.get("type") if item.get("type") in SLIDE_TYPES else "bullets"
+    slide: dict = {"type": kind, "title": _clean(item.get("title"), 160)}
+    notes = " ".join(str(item.get("notes") or "").split())[:2000]
+    if notes:
+        slide["notes"] = notes
+    if kind == "section":
+        return slide if slide["title"] else None
+    if kind == "two_columns":
+        slide["left_title"] = _clean(item.get("left_title"), 80)
+        slide["right_title"] = _clean(item.get("right_title"), 80)
+        slide["left"] = _strings(item.get("left"), 300, 6)
+        slide["right"] = _strings(item.get("right"), 300, 6)
+        ok = slide["left"] and slide["right"]
+    elif kind == "stats":
+        stats = []
+        for stat in (item.get("stats") or [])[:4]:
+            if isinstance(stat, dict) and _clean(stat.get("value"), 30):
+                stats.append(
+                    {
+                        "value": _clean(stat.get("value"), 30),
+                        "label": _clean(stat.get("label"), 120),
+                    }
+                )
+        slide["stats"] = stats
+        ok = bool(stats)
+    elif kind == "quote":
+        slide["quote"] = _clean(item.get("quote"), 400)
+        slide["source"] = _clean(item.get("source"), 160)
+        ok = bool(slide["quote"])
+    else:
+        slide["bullets"] = _strings(item.get("bullets"), 400, 8)
+        ok = bool(slide["bullets"])
+    if not ok:
+        # A slide the model left half-empty: keep its bullets if it has any
+        bullets = _strings(item.get("bullets"), 400, 8)
+        if not bullets:
+            return None
+        slide = {"type": "bullets", "title": slide["title"], "bullets": bullets}
+        if notes:
+            slide["notes"] = notes
+    return slide
+
+
+def parse_presentation(text: str) -> dict:
+    data = _json_object(text)
+    slides = [s for s in (_slide(i) for i in (data.get("slides") or [])[:30]) if s]
+    if sum(1 for s in slides if s["type"] != "section") < 2:
+        raise ValueError("too few slides")
+    return {
+        "title": _clean(data.get("title"), 160),
+        "subtitle": _clean(data.get("subtitle"), 240),
+        "slides": slides,
+    }
+
+
+def parse_outline(text: str) -> dict:
+    data = _json_object(text)
+    slides = []
+    for item in (data.get("slides") or [])[:30]:
+        if isinstance(item, dict) and _clean(item.get("title"), 200):
+            slides.append(
+                {
+                    "title": _clean(item.get("title"), 200),
+                    "points": _strings(item.get("points"), 300, 12),
+                }
+            )
+    if len(slides) < 2:
+        raise ValueError("too few slides in the outline")
+    return {"title": _clean(data.get("title"), 160), "slides": slides}
+
+
+def parse_infographic(text: str) -> dict:
+    data = _json_object(text)
+    sections = []
+    for item in (data.get("sections") or [])[:8]:
+        if not isinstance(item, dict) or not _clean(item.get("heading"), 80):
+            continue
+        icon = str(item.get("icon") or "")
+        sections.append(
+            {
+                "heading": _clean(item.get("heading"), 80),
+                "icon": icon if icon in INFOGRAPHIC_ICONS else "lightbulb",
+                "text": _clean(item.get("text"), 400),
+                "points": _strings(item.get("points"), 120, 4),
+            }
+        )
+    if not sections:
+        raise ValueError("no infographic sections")
+    stats = []
+    for stat in (data.get("stats") or [])[:4]:
+        if isinstance(stat, dict) and _clean(stat.get("value"), 20):
+            stats.append(
+                {
+                    "value": _clean(stat.get("value"), 20),
+                    "label": _clean(stat.get("label"), 80),
+                }
+            )
+    return {
+        "title": _clean(data.get("title"), 120),
+        "subtitle": _clean(data.get("subtitle"), 200),
+        "stats": stats,
+        "sections": sections,
+        "takeaway": _clean(data.get("takeaway"), 240),
+    }
+
+
+def presentation_markdown(data: dict) -> str:
+    parts = []
+    if data.get("subtitle"):
+        parts.append(f"*{data['subtitle']}*")
+    for number, slide in enumerate(data["slides"], start=1):
+        lines = [f"## {number}. {slide['title']}"]
+        if slide["type"] == "two_columns":
+            for side in ("left", "right"):
+                lines.append(f"**{slide.get(f'{side}_title', '')}**")
+                lines += [f"- {item}" for item in slide.get(side, [])]
+        elif slide["type"] == "stats":
+            lines += [f"- **{s['value']}** {s['label']}" for s in slide["stats"]]
+        elif slide["type"] == "quote":
+            lines.append(f"> {slide['quote']}")
+            if slide.get("source"):
+                lines.append(f"> — {slide['source']}")
+        elif slide["type"] == "bullets":
+            lines += [f"- {item}" for item in slide["bullets"]]
+        if slide.get("notes"):
+            lines += ["", f"*{slide['notes']}*"]
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
+
+
+def infographic_markdown(data: dict) -> str:
+    lines = [f"*{data['subtitle']}*"] if data.get("subtitle") else []
+    if data.get("stats"):
+        lines.append("")
+        lines += [f"- **{s['value']}** {s['label']}" for s in data["stats"]]
+    for section in data["sections"]:
+        lines += ["", f"## {section['heading']}", section["text"]]
+        lines += [f"- {point}" for point in section["points"]]
+    if data.get("takeaway"):
+        lines += ["", f"**{data['takeaway']}**"]
+    return "\n".join(lines).strip()
+
+
+def _deck_task(request: StudioRequest) -> str:
+    task = (
+        (
+            f"Create {DECK_FORMATS[request.deck_format]}, with "
+            f"{DECK_LENGTHS[request.length]} slides, from the sources. Vary the slide "
+            "types where the content fits (comparisons, key figures, a quote, "
+            "sections for longer decks). Reply with a JSON object only: " + SLIDE_SCHEMA
+        )
+        .replace("{{", "{")
+        .replace("}}", "}")
+    )
+    if request.instructions and request.instructions.strip():
+        task += f" The presentation should be: {request.instructions.strip()}"
+    if request.outline:
+        lines = []
+        for number, slide in enumerate(request.outline, start=1):
+            points = "; ".join(p.strip() for p in slide.points if p.strip())
+            lines.append(
+                f"{number}. {slide.title.strip()}" + (f" ({points})" if points else "")
+            )
+        task += (
+            " Follow this reviewed outline exactly: one slide per item, in this "
+            "order, with these titles:\n" + "\n".join(lines)
+        )
+    return task
+
+
+def _infographic_task(request: StudioRequest) -> str:
+    sections, text, points = INFOGRAPHIC_DETAIL[request.detail]
+    task = (
+        "Write the content of an infographic about the sources. Reply with a "
+        'JSON object only: {"title": "...", "subtitle": "...", "stats": '
+        '[{"value": "...", "label": "..."}], "sections": [{"heading": "...", '
+        '"icon": "...", "text": "...", "points": ["..."]}], "takeaway": "..."}. '
+        f"{sections} sections, each with a short heading (at most 5 words), "
+        f"text of {text} and {points}; 0 to 4 stats with key figures that are "
+        "in the sources (value at most 8 characters, never invent numbers); "
+        "takeaway is the one sentence to remember. icon is one of: "
+        + ", ".join(INFOGRAPHIC_ICONS)
+        + "."
+    )
+    if request.instructions and request.instructions.strip():
+        task += f" The infographic should be: {request.instructions.strip()}"
+    return task
+
+
 def flashcards_markdown(data: dict) -> str:
     return "\n".join(f"- **{c['front']}** — {c['back']}" for c in data["cards"])
 
@@ -497,6 +783,10 @@ async def generate_studio_output(notebook_id: str, request: StudioRequest):
         focus = (request.focus or "").strip()
         if kind == "report":
             task = _report_task(request, template)
+        elif kind == "presentation":
+            task = _deck_task(request)
+        elif kind == "infographic":
+            task = _infographic_task(request)
         else:
             task = PROMPTS[kind].format(
                 count=request.count, difficulty=DIFFICULTY[request.difficulty]
@@ -522,6 +812,14 @@ async def generate_studio_output(notebook_id: str, request: StudioRequest):
             if kind in ("flashcards", "quiz")
             else None,
             "count": request.count if kind in ("flashcards", "quiz") else None,
+            "deck_format": request.deck_format if kind == "presentation" else None,
+            "length": request.length if kind == "presentation" else None,
+            "outline_reviewed": bool(request.outline)
+            if kind == "presentation"
+            else None,
+            "orientation": request.orientation if kind == "infographic" else None,
+            "visual_style": request.visual_style if kind == "infographic" else None,
+            "detail": request.detail if kind == "infographic" else None,
             "sources": sources,
         }
         _set_progress(progress_id, "writing", input_chars=len(input_text))
@@ -541,6 +839,14 @@ async def generate_studio_output(notebook_id: str, request: StudioRequest):
             elif kind == "mindmap":
                 data = parse_mindmap(output)
                 readable = mindmap_markdown(data["root"])
+                title = data["title"]
+            elif kind == "presentation":
+                data = parse_presentation(output)
+                readable = presentation_markdown(data)
+                title = data["title"]
+            elif kind == "infographic":
+                data = parse_infographic(output)
+                readable = infographic_markdown(data)
                 title = data["title"]
             else:
                 title, readable = parse_report(output)
@@ -591,6 +897,47 @@ async def generate_studio_output(notebook_id: str, request: StudioRequest):
         _set_progress(progress_id, "error")
         logger.error(f"Error generating studio output: {type(e).__name__}: {e}")
         raise HTTPException(status_code=500, detail="Error generating studio output")
+
+
+@router.post("/notebooks/{notebook_id}/studio/outline", response_model=OutlineResponse)
+async def presentation_outline(notebook_id: str, request: OutlineRequest):
+    """Outline of a presentation to review and edit before the slides are made."""
+    try:
+        notebook = await Notebook.get(notebook_id)
+        focus = (request.focus or "").strip()
+        input_text = await _sources_text(
+            notebook, request.source_ids, focus or None, None, limit=_studio_max_chars()
+        )
+        task = (
+            f"Plan {DECK_FORMATS[request.deck_format]}, with "
+            f"{DECK_LENGTHS[request.length]} slides, from the sources. Reply with "
+            'a JSON object only: {"title": "...", "slides": [{"title": "...", '
+            '"points": ["..."]}]}. points: 2 to 4 short notes on what the slide '
+            "covers. " + language_rule(request.language)
+        )
+        if request.description and request.description.strip():
+            task += f" The presentation should be: {request.description.strip()}"
+        if focus:
+            task += f"\n\nFocus on: {focus}"
+        outline = parse_outline(await _ask_model(input_text, task))
+    except NotFoundError:
+        raise HTTPException(status_code=404, detail="Notebook not found")
+    except InvalidInputError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except (ValueError, json.JSONDecodeError) as e:
+        logger.warning(f"Presentation outline: unusable model reply ({e})")
+        raise HTTPException(
+            status_code=502, detail="The model did not return a usable result"
+        )
+    except OpenNotebookError:
+        raise
+    except Exception as e:
+        logger.error(f"Error planning a presentation: {type(e).__name__}: {e}")
+        raise HTTPException(status_code=500, detail="Error planning a presentation")
+    return OutlineResponse(
+        title=outline["title"],
+        slides=[OutlineSlide(**slide) for slide in outline["slides"]],
+    )
 
 
 @router.post(
@@ -683,6 +1030,20 @@ STUDIO_BLOCK = re.compile(r"```json " + STUDIO_MARK + r"\n.*?\n```\s*$", re.DOTA
 STUDIO_HEAD = re.compile(r"^<!--\s*" + STUDIO_MARK + r":[^>]*-->\s*")
 
 
+def _studio_data(content: str) -> Optional[dict]:
+    """The data block of a Studio note."""
+    match = re.search(
+        r"```json " + STUDIO_MARK + r"\n(.*?)\n```\s*$", content, re.DOTALL
+    )
+    if not match:
+        return None
+    try:
+        data = json.loads(match.group(1))
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def readable_markdown(content: str) -> str:
     """Note content without the Studio marker and data block."""
     return STUDIO_BLOCK.sub("", STUDIO_HEAD.sub("", content or "")).strip()
@@ -747,7 +1108,9 @@ def _file_name(title: str, extension: str) -> str:
 @router.get("/notes/{note_id}/export")
 async def export_note(
     note_id: str,
-    format: Literal["docx", "md"] = Query("docx", description="docx or md"),
+    format: Literal["docx", "md", "pptx"] = Query(
+        "docx", description="docx, md, or pptx (presentations)"
+    ),
 ):
     """Download a note (Studio outputs without their data block)."""
     try:
@@ -756,7 +1119,17 @@ async def export_note(
         raise HTTPException(status_code=404, detail="Note not found")
     title = note.title or ""
     markdown = readable_markdown(note.content or "")
-    if format == "md":
+    if format == "pptx":
+        deck = _studio_data(note.content or "")
+        if not deck or not isinstance(deck.get("slides"), list):
+            raise HTTPException(
+                status_code=400, detail="The note is not a presentation"
+            )
+        payload = presentation_pptx(deck)
+        media_type = (
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        )
+    elif format == "md":
         body = (f"# {title}\n\n" if title else "") + markdown + "\n"
         payload = body.encode("utf-8")
         media_type = "text/markdown; charset=utf-8"

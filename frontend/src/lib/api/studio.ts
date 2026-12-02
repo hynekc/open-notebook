@@ -1,6 +1,14 @@
 import apiClient from './client'
 import type { NoteResponse } from '@/lib/types/api'
-import type { StudioDifficulty, StudioKind } from '@/lib/studio'
+import type {
+  DeckFormat,
+  DeckLength,
+  InfographicDetail,
+  InfographicOrientation,
+  InfographicStyle,
+  StudioDifficulty,
+  StudioKind,
+} from '@/lib/studio'
 
 /** Report templates; "custom" and "suggested" carry their own instructions */
 export type ReportTemplate =
@@ -24,7 +32,24 @@ export interface StudioRequest {
   instructions?: string
   /** Output language (app language code); omitted = language of the sources */
   language?: string
+  deck_format?: DeckFormat
+  length?: DeckLength
+  /** Reviewed outline the presentation follows */
+  outline?: OutlineSlide[]
+  orientation?: InfographicOrientation
+  visual_style?: InfographicStyle
+  detail?: InfographicDetail
   progress_id?: string
+}
+
+export interface OutlineSlide {
+  title: string
+  points: string[]
+}
+
+export interface PresentationOutline {
+  title: string
+  slides: OutlineSlide[]
 }
 
 export interface ReportSuggestion {
@@ -67,8 +92,27 @@ export const studioApi = {
     return response.data
   },
 
-  /** A note as a Word document or Markdown file */
-  exportNote: async (noteId: string, format: 'docx' | 'md') => {
+  /** Outline of a presentation to review before the slides are made (about a minute) */
+  outline: async (
+    notebookId: string,
+    data: {
+      source_ids?: string[]
+      language?: string
+      deck_format?: DeckFormat
+      length?: DeckLength
+      focus?: string
+      description?: string
+    }
+  ) => {
+    const response = await apiClient.post<PresentationOutline>(
+      `/notebooks/${encodeURIComponent(notebookId)}/studio/outline`,
+      data
+    )
+    return response.data
+  },
+
+  /** A note as a Word document, Markdown file or (presentations) PowerPoint */
+  exportNote: async (noteId: string, format: 'docx' | 'md' | 'pptx') => {
     const response = await apiClient.get<Blob>(`/notes/${encodeURIComponent(noteId)}/export`, {
       params: { format },
       responseType: 'blob',

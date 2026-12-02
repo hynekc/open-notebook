@@ -382,3 +382,170 @@ def test_note_list_marks_studio_outputs(client, mocks):
         ("mindmap", 15),
         (None, None),
     ]
+
+
+DECK = {
+    "title": "Integrace AI",
+    "subtitle": "Od pilotu k produkci",
+    "slides": [
+        {"type": "section", "title": "Proč piloty neuspějí"},
+        {
+            "type": "bullets",
+            "title": "Překážky",
+            "bullets": ["Chybí data."],
+            "notes": "Řekni příklad.",
+        },
+        {
+            "type": "stats",
+            "title": "Čísla",
+            "stats": [{"value": "70 %", "label": "pilotů"}],
+        },
+        {
+            "type": "two_columns",
+            "title": "Srovnání",
+            "left_title": "A",
+            "left": [],
+            "right": ["x"],
+            "bullets": ["záloha"],
+        },
+        {"type": "quote", "title": "Citát", "quote": ""},
+        {"type": "neznamy", "title": "Další", "bullets": ["bod"]},
+    ],
+}
+
+
+def test_presentation_with_reviewed_outline(client, mocks):
+    mocks.ask.return_value = json.dumps(DECK, ensure_ascii=False)
+    response = client.post(
+        "/api/notebooks/notebook:1/studio",
+        json={
+            "kind": "presentation",
+            "deck_format": "presenter",
+            "length": "short",
+            "outline": [
+                {"title": "Úvod", "points": ["proč"]},
+                {"title": "Závěr", "points": []},
+            ],
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["title"] == "Integrace AI" and body["studio_kind"] == "presentation"
+    data = _data(body["content"])
+    # half-empty slides fall back to bullets or are dropped
+    assert [s["type"] for s in data["slides"]] == [
+        "section",
+        "bullets",
+        "stats",
+        "bullets",
+        "bullets",
+    ]
+    assert data["meta"]["deck_format"] == "presenter"
+    assert data["meta"]["outline_reviewed"] is True
+    task = mocks.ask.call_args.args[1]
+    assert "6 to 8 slides" in task and "1. Úvod (proč)" in task and "2. Závěr" in task
+    assert "## 2. Překážky" in body["content"]
+
+
+def test_outline(client, mocks):
+    mocks.ask.return_value = json.dumps(
+        {
+            "title": "Plán",
+            "slides": [{"title": "A", "points": ["x"]}, {"title": "B"}, {}],
+        }
+    )
+    response = client.post(
+        "/api/notebooks/notebook:1/studio/outline",
+        json={
+            "deck_format": "detailed",
+            "language": "cs-CZ",
+            "description": "pro vedení",
+        },
+    )
+    assert response.status_code == 200
+    assert response.json() == {
+        "title": "Plán",
+        "slides": [{"title": "A", "points": ["x"]}, {"title": "B", "points": []}],
+    }
+    task = mocks.ask.call_args.args[1]
+    assert "Write in Czech" in task and "pro vedení" in task
+
+
+def test_infographic(client, mocks):
+    mocks.ask.return_value = json.dumps(
+        {
+            "title": "AI ve firmě",
+            "stats": [{"value": "70 %", "label": "pilotů"}, {"value": ""}],
+            "sections": [
+                {
+                    "heading": "Data",
+                    "icon": "database",
+                    "text": "Napojení.",
+                    "points": ["ERP"],
+                },
+                {"heading": "Lidé", "icon": "neexistuje", "text": "Školení."},
+                {"text": "bez nadpisu"},
+            ],
+            "takeaway": "AI je proces.",
+        },
+        ensure_ascii=False,
+    )
+    response = client.post(
+        "/api/notebooks/notebook:1/studio",
+        json={
+            "kind": "infographic",
+            "orientation": "portrait",
+            "visual_style": "dark",
+            "detail": "brief",
+        },
+    )
+    assert response.status_code == 200
+    data = _data(response.json()["content"])
+    assert [s["icon"] for s in data["sections"]] == ["database", "lightbulb"]
+    assert data["stats"] == [{"value": "70 %", "label": "pilotů"}]
+    assert (
+        data["meta"]["orientation"] == "portrait"
+        and data["meta"]["visual_style"] == "dark"
+    )
+    assert "3 sections" in mocks.ask.call_args.args[1]
+
+
+def test_export_pptx(client):
+    from api.routers.studio import studio_content
+
+    note = SimpleNamespace(
+        title="Integrace AI", content=studio_content("presentation", "x", DECK, 1)
+    )
+    with patch("api.routers.studio.Note.get", AsyncMock(return_value=note)):
+        pptx = client.get("/api/notes/note:1/export", params={"format": "pptx"})
+    assert pptx.status_code == 200 and pptx.content[:2] == b"PK"
+    import io
+
+    from pptx import Presentation
+
+    deck = Presentation(io.BytesIO(pptx.content))
+    assert len(deck.slides) == 7  # title slide + 6
+    plain = SimpleNamespace(title="Poznámka", content="Text")
+    with patch("api.routers.studio.Note.get", AsyncMock(return_value=plain)):
+        assert (
+            client.get(
+                "/api/notes/note:1/export", params={"format": "pptx"}
+            ).status_code
+            == 400
+        )
+
+
+def test_pptx_template(tmp_path, monkeypatch):
+    from pptx import Presentation
+
+    from api.studio_pptx import presentation_pptx
+
+    template = tmp_path / "sablona.pptx"
+    Presentation().save(template)
+    monkeypatch.setenv("OPEN_NOTEBOOK_PPTX_TEMPLATE", str(template))
+    import io
+
+    deck = Presentation(io.BytesIO(presentation_pptx(DECK)))
+    assert deck.slides[0].shapes.title.text == "Integrace AI"
+    assert deck.slides[2].shapes.title.text == "Překážky"
+    assert deck.slides[2].notes_slide.notes_text_frame.text == "Řekni příklad."

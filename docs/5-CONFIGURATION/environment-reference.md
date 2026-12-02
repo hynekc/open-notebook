@@ -92,7 +92,8 @@ With Docker Compose, the shipped compose file reads `OPEN_NOTEBOOK_ENCRYPTION_KE
 | `OPEN_NOTEBOOK_WEB_SEARCH_URL` | none | API | Base URL of a self-hosted [SearXNG](https://docs.searxng.org/) instance (for example `http://searxng:8080`) with the `json` output format enabled. When set, **Add Source** gets a **Search the Web** tab that adds the picked results as link sources. Unset disables it |
 | `OPEN_NOTEBOOK_WEB_SEARCH_TIMEOUT` | `15` | API | Seconds to wait for SearXNG before the search fails |
 | `OPEN_NOTEBOOK_NOTE_GENERATION_MAX_CHARS` | `600000` | API | Most characters of source text **Notes → Generate** sends to the model at once. Larger selections are refused with a request to pick fewer sources |
-| `OPEN_NOTEBOOK_STUDIO_MAX_CHARS` | `150000` | API | Most characters of source text a **Studio** output (summary, flashcards, mind map) reads. Longer sources are shortened to a fair share each; a smaller value makes Studio faster |
+| `OPEN_NOTEBOOK_STUDIO_MAX_CHARS` | `150000` | API | Most characters of source text a **Studio** output (report, flashcards, quiz, mind map, presentation, infographic) reads. Longer sources are shortened to a fair share each; a smaller value makes Studio faster |
+| `OPEN_NOTEBOOK_PPTX_TEMPLATE` | none | API | Path to a PowerPoint file (`.pptx`, best without slides) whose layouts and theme Studio presentations use when downloaded as PowerPoint. Layouts are found by name (*Title Slide*, *Title and Content*, *Section Header*, *Two Content*, also the Czech names) or else by position. Unset: the built-in look |
 
 ### Outbound proxy
 

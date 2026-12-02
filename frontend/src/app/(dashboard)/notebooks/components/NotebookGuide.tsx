@@ -80,7 +80,7 @@ export function NotebookGuide({ notebookId, sources, onAsk }: NotebookGuideProps
 
   // Top of the chat, like in NotebookLM: mark, notebook name, sources and date
   const header = notebook ? (
-    <header className="space-y-2 pt-2">
+    <header className="space-y-2">
       <span className="flex items-center gap-[3px]" aria-hidden="true">
         <span className="size-[11px] rounded-[3px] bg-fern" />
         <span className="size-[11px] rounded-[3px] bg-gold" />
@@ -95,7 +95,7 @@ export function NotebookGuide({ notebookId, sources, onAsk }: NotebookGuideProps
 
   if (generate.isPending && run) {
     return (
-      <div className="space-y-4 py-2">
+      <div className="space-y-4 pb-2">
         {header}
         <GenerateNoteProgress
           progress={progress}
@@ -110,7 +110,7 @@ export function NotebookGuide({ notebookId, sources, onAsk }: NotebookGuideProps
 
   if (!guide) {
     return (
-      <div className="space-y-4 py-2">
+      <div className="space-y-4 pb-2">
         {header}
       <div className="text-center text-muted-foreground py-6">
         <Sparkles className="h-10 w-10 mx-auto mb-4 opacity-50" />
@@ -133,7 +133,7 @@ export function NotebookGuide({ notebookId, sources, onAsk }: NotebookGuideProps
     canEdit && !!guide.suggested_title && !!notebook && guide.suggested_title !== notebook.name
 
   return (
-    <section className="space-y-4 py-2" aria-label={t('notebooks.guideTitle')}>
+    <section className="space-y-4 pb-2" aria-label={t('notebooks.guideTitle')}>
       {header}
       <div className="flex items-start justify-between gap-2">
         <h3 className="text-sm font-semibold">{t('notebooks.guideTitle')}</h3>

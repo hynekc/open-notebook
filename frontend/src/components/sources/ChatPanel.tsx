@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Bot, User, Send, Loader2, FileText, Lightbulb, StickyNote, Clock } from 'lucide-react'
@@ -114,7 +115,7 @@ export function ChatPanel({
 
   return (
     <>
-    <Card className="flex flex-col h-full flex-1 overflow-hidden">
+    <Card className={cn('flex flex-col h-full flex-1 overflow-hidden', leading && 'gap-0')}>
       <CardHeader className="pb-3 flex-shrink-0">
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="flex shrink-0 items-center gap-2 whitespace-nowrap text-xs font-semibold uppercase tracking-[0.13em] text-muted-foreground">
@@ -161,7 +162,8 @@ export function ChatPanel({
       </CardHeader>
       <CardContent className="flex-1 flex flex-col min-h-0 p-0">
         <ScrollArea className="flex-1 min-h-0 px-4" ref={scrollAreaRef}>
-          <div className="space-y-4 py-4">
+          {/* With the notebook header on top, the chat starts right under the card header */}
+          <div className={cn('space-y-4', leading ? 'pb-4 pt-1' : 'py-4')}>
             {leading}
             {messages.length === 0 && emptyState ? (
               emptyState
